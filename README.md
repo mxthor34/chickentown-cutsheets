@@ -43,6 +43,7 @@ Both apps are served from the same GitHub Pages site:
 - [x] Tests
 - [ ] Supabase migration applied + manager account created
 - [x] GitHub Pages deployed
+- [x] Dedicated Supabase project (separate from RBF)
 - [x] Pilot: submit, staff view, multi-farm toggle, and edit approval verified
 
 See `CONTRACT.md` for exact field names and REST endpoints, and `SETUP.md`
