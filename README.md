@@ -42,7 +42,7 @@ Both apps are served from the same GitHub Pages site:
 - [x] Staff dashboard (bird flow, per-farm toggle, edit approvals)
 - [x] Tests
 - [ ] Supabase migration applied + manager account created
-- [ ] GitHub Pages deployed
+- [x] GitHub Pages deployed
 - [ ] Pilot with a real cut sheet
 
 See `CONTRACT.md` for exact field names and REST endpoints, and `SETUP.md`
