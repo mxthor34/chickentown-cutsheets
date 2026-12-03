@@ -1,0 +1,1023 @@
+/*
+ * Chickentown cut-sheet staff dashboard
+ * ---------------------------------------------------------------
+ * Plain JS, no build step and no third-party libraries.
+ *
+ * Data flow (all at runtime, straight from the browser to Supabase):
+ *   - POST /auth/v1/token?grant_type=password  -> access_token (sessionStorage only)
+ *   - GET  /rest/v1/cutsheet_submissions        -> list + detail answers
+ *   - GET  /rest/v1/cutsheet_edit_requests      -> pending edits
+ *   - POST /rest/v1/rpc/approve_cutsheet_edit
+ *   - POST /rest/v1/rpc/reject_cutsheet_edit
+ *
+ * Staff never write submission data directly. The only writes are the two
+ * approve/reject RPCs. The anon key is public by design; RLS enforces access.
+ * Every value rendered below comes from JSONB `answers`; unknown or missing
+ * keys are treated as 0 / false / 'bulk' exactly as CONTRACT.md requires.
+ */
+'use strict';
+
+(function () {
+  // ------------------------------------------------------------------ config
+  var TOKEN_KEY = 'rbf_staff_access_token';
+  var EMAIL_KEY = 'rbf_staff_email';
+
+  var rawConfig = window.RBF_CUTSHEET_CONFIG || {};
+  var SUPABASE_URL = String(rawConfig.SUPABASE_URL || '').replace(/\/+$/, '');
+  var ANON_KEY = String(rawConfig.SUPABASE_ANON_KEY || '');
+
+  var state = {
+    submissions: [],      // all cut sheets fetched from the REST endpoint
+    editRequests: [],     // pending edit requests
+    selectedFarm: '',     // '' means "All farms"
+    current: null,        // submission currently open in detail view
+    view: 'list'          // list | detail | edits
+  };
+
+  var els = {};
+  var toastTimer = null;
+
+  // ---------------------------------------------------------- field metadata
+  // Labels mirror CONTRACT.md so the diff view reads like the paper form.
+  var COMMON_KEYS = [
+    'farm_name', 'contact_phone', 'slaughter_date', 'species', 'approx_birds',
+    'custom_labels', 'custom_label_notes', 'notes'
+  ];
+  var BROILER_KEYS = [
+    'b_cut_whole', 'b_cut_half', 'b_cut_spatch', 'b_cut_quarter', 'b_cut_full',
+    'b_deboned_thighs', 'b_deboned_drumsticks', 'b_ground_plain',
+    'b_sausage_hot_italian', 'b_sausage_sweet_italian', 'b_sausage_breakfast',
+    'b_sausage_chorizo', 'b_livers_packaging', 'b_livers_retail_packs',
+    'b_hearts_packaging', 'b_hearts_retail_packs', 'b_feet', 'b_neck', 'b_stock_bag'
+  ];
+  var TURKEY_KEYS = [
+    't_whole_turkeys', 't_full_cut', 't_breast_pack', 't_bone', 't_skin',
+    't_wings_pack', 't_thighs_pack', 't_legs_pack', 't_deboned_thighs',
+    't_deboned_drumsticks', 't_ground_plain', 't_sausage_hot_italian',
+    't_sausage_sweet_italian', 't_sausage_breakfast', 't_sausage_chorizo',
+    't_livers_packaging', 't_hearts_packaging', 't_livers_retail_packs',
+    't_hearts_retail_packs', 't_feet', 't_neck', 't_giblets'
+  ];
+  var KEY_ORDER = COMMON_KEYS.concat(BROILER_KEYS, TURKEY_KEYS);
+
+  var KEY_LABELS = {
+    farm_name: 'Farm name',
+    contact_phone: 'Contact phone',
+    slaughter_date: 'Slaughter date',
+    species: 'Species',
+    approx_birds: 'Approx birds',
+    custom_labels: 'Custom labels required',
+    custom_label_notes: 'Custom label text / instructions',
+    notes: 'General notes',
+    b_cut_whole: 'Whole birds',
+    b_cut_half: 'Half birds',
+    b_cut_spatch: 'Spatch-cocked birds',
+    b_cut_quarter: 'Quarter cut birds',
+    b_cut_full: 'Full cut birds',
+    b_deboned_thighs: 'Thighs deboned (service)',
+    b_deboned_drumsticks: 'Drumsticks deboned (service)',
+    b_ground_plain: 'Plain ground chicken',
+    b_sausage_hot_italian: 'Hot Italian sausage birds',
+    b_sausage_sweet_italian: 'Sweet Italian sausage birds',
+    b_sausage_breakfast: 'Breakfast sausage birds',
+    b_sausage_chorizo: 'Chorizo birds',
+    b_livers_packaging: 'Livers packaging',
+    b_livers_retail_packs: 'Liver retail packs (1 lb)',
+    b_hearts_packaging: 'Hearts packaging',
+    b_hearts_retail_packs: 'Heart retail packs (1 lb)',
+    b_feet: 'Feet',
+    b_neck: 'Necks',
+    b_stock_bag: 'Stock bags',
+    t_whole_turkeys: 'Whole turkeys',
+    t_full_cut: 'Full-cut turkeys',
+    t_breast_pack: 'Breast packs per bird',
+    t_bone: 'Bone option',
+    t_skin: 'Skin option',
+    t_wings_pack: 'Wing packs per bird',
+    t_thighs_pack: 'Thigh packs per bird',
+    t_legs_pack: 'Leg packs per bird',
+    t_deboned_thighs: 'Thighs deboned (service)',
+    t_deboned_drumsticks: 'Drumsticks deboned (service)',
+    t_ground_plain: 'Plain ground turkey',
+    t_sausage_hot_italian: 'Hot Italian sausage birds',
+    t_sausage_sweet_italian: 'Sweet Italian sausage birds',
+    t_sausage_breakfast: 'Breakfast sausage birds',
+    t_sausage_chorizo: 'Chorizo birds',
+    t_livers_packaging: 'Livers packaging',
+    t_hearts_packaging: 'Hearts packaging',
+    t_livers_retail_packs: 'Liver retail packs (1 lb)',
+    t_hearts_retail_packs: 'Heart retail packs (1 lb)',
+    t_feet: 'Feet',
+    t_neck: 'Necks',
+    t_giblets: 'Giblets'
+  };
+
+  var NUMERIC_KEYS = new Set([
+    'approx_birds',
+    'b_cut_whole', 'b_cut_half', 'b_cut_spatch', 'b_cut_quarter', 'b_cut_full',
+    'b_deboned_thighs', 'b_deboned_drumsticks', 'b_ground_plain',
+    'b_sausage_hot_italian', 'b_sausage_sweet_italian', 'b_sausage_breakfast',
+    'b_sausage_chorizo', 'b_livers_retail_packs', 'b_hearts_retail_packs',
+    't_whole_turkeys', 't_full_cut', 't_breast_pack', 't_wings_pack',
+    't_thighs_pack', 't_legs_pack', 't_deboned_thighs', 't_deboned_drumsticks',
+    't_ground_plain', 't_sausage_hot_italian', 't_sausage_sweet_italian',
+    't_sausage_breakfast', 't_sausage_chorizo', 't_livers_retail_packs',
+    't_hearts_retail_packs'
+  ]);
+  var PACKAGING_KEYS = new Set([
+    'b_livers_packaging', 'b_hearts_packaging', 't_livers_packaging', 't_hearts_packaging'
+  ]);
+  var BONE_PART_KEYS = new Set([
+    'b_feet', 'b_neck', 'b_stock_bag', 't_feet', 't_neck', 't_giblets'
+  ]);
+  var PER_BIRD_KEYS = new Set([
+    't_breast_pack', 't_wings_pack', 't_thighs_pack', 't_legs_pack'
+  ]);
+
+  // -------------------------------------------------------------- tiny DOM lib
+  // Data is always inserted with textContent — never innerHTML.
+  function el(tag, attrs) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (key) {
+      var value = attrs[key];
+      if (value == null || value === false) return;
+      if (key === 'text') node.textContent = String(value);
+      else if (key === 'class') node.className = value;
+      else if (key.indexOf('on') === 0 && typeof value === 'function') {
+        node.addEventListener(key.slice(2).toLowerCase(), value);
+      } else if (value === true) node.setAttribute(key, '');
+      else node.setAttribute(key, String(value));
+    });
+    // Variadic + flattened children, so arrays of nodes (e.g. kv pairs) nest safely.
+    function append(child) {
+      if (child == null || child === false) return;
+      if (Array.isArray(child)) { child.forEach(append); return; }
+      node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+    }
+    Array.prototype.slice.call(arguments, 2).forEach(append);
+    return node;
+  }
+
+  function kv(label, value) {
+    return [el('dt', { text: label }), el('dd', { text: value == null ? '—' : String(value) })];
+  }
+
+  function card(title, subtitle, children) {
+    return el('section', { class: 'card' }, [
+      el('h3', {}, [
+        el('span', { text: title }),
+        subtitle ? el('span', { class: 'card-subtitle', text: subtitle }) : null
+      ]),
+      children
+    ]);
+  }
+
+  function makeTable(headers, rows, extraClass) {
+    var table = el('table', { class: 'data-table compact' + (extraClass ? ' ' + extraClass : '') });
+    table.append(el('thead', {}, el('tr', {}, headers.map(function (h) {
+      return el('th', { text: h });
+    }))));
+    var tbody = el('tbody');
+    rows.forEach(function (row) {
+      var cells = Array.isArray(row) ? row : row.cells;
+      var tr = el('tr', row.className ? { class: row.className } : {});
+      cells.forEach(function (cell) {
+        tr.append(el('td', {}, cell instanceof Node ? cell : String(cell == null ? '—' : cell)));
+      });
+      tbody.append(tr);
+    });
+    table.append(tbody);
+    return el('div', { class: 'table-wrap' }, table);
+  }
+
+  // ------------------------------------------------------------- value utils
+  function num(value) {
+    var n = Number(value);
+    return Number.isFinite(n) ? n : 0;
+  }
+  function str(value) {
+    return value == null ? '' : String(value);
+  }
+  function hasOwn(obj, key) {
+    return Object.prototype.hasOwnProperty.call(obj || {}, key);
+  }
+  function parseAnswers(raw) {
+    if (raw == null) return {};
+    if (typeof raw === 'string') {
+      try {
+        var parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+      } catch (err) { return {}; }
+    }
+    return typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  }
+  function labelFor(key) {
+    return KEY_LABELS[key] || humanize(key);
+  }
+  function humanize(key) {
+    return str(key).split('_').map(function (word) {
+      return word ? word.charAt(0).toUpperCase() + word.slice(1) : word;
+    }).join(' ');
+  }
+  function speciesLabel(species) {
+    if (species === 'broiler') return 'Broiler';
+    if (species === 'turkey') return 'Turkey';
+    return species ? str(species) : 'Unknown';
+  }
+  function statusClass(status) {
+    var s = str(status).toLowerCase();
+    if (s === 'pending') return 'pending';
+    if (s === 'approved') return 'approved';
+    if (s === 'rejected') return 'rejected';
+    return '';
+  }
+
+  // Contract defaults for keys that were never supplied by the client.
+  function effectiveValue(key, answers) {
+    if (hasOwn(answers, key)) return answers[key];
+    if (NUMERIC_KEYS.has(key)) return 0;
+    if (key === 'custom_labels') return false;
+    if (PACKAGING_KEYS.has(key) || BONE_PART_KEYS.has(key)) return 'bulk';
+    return '';
+  }
+  function formatPackaging(value) {
+    var v = str(value).toLowerCase();
+    if (v === 'retail') return 'RETAIL — 1-lb retail packs';
+    if (v === 'bulk') return 'BULK — no-charge 10 lb+ bag';
+    return str(value) || 'BULK — no-charge 10 lb+ bag';
+  }
+  function formatBonePart(value) {
+    var v = str(value).trim();
+    if (!v || v.toUpperCase() === 'BULK') {
+      return 'BULK — remaining bones to no-charge bulk boxes (blank on paper)';
+    }
+    if (v.toUpperCase() === 'ALL') return 'ALL — pack each individually';
+    if (/^\d+$/.test(v)) return v + (v === '1' ? ' pack' : ' packs');
+    return v;
+  }
+  function displayValue(key, value) {
+    if (key === 'custom_labels') return value ? 'Yes — labels must be supplied' : 'No';
+    if (key === 'species') return speciesLabel(value);
+    if (PACKAGING_KEYS.has(key)) return formatPackaging(value);
+    if (BONE_PART_KEYS.has(key)) return formatBonePart(value);
+    if (key === 't_bone') {
+      return str(value).toLowerCase() === 'boneless' ? 'Boneless' : 'Bone-in';
+    }
+    if (key === 't_skin') {
+      return str(value).toLowerCase() === 'skinless' ? 'Skinless' : 'Skin-on';
+    }
+    if (PER_BIRD_KEYS.has(key)) return num(value) + ' pack(s) per bird';
+    if (value == null || value === '') return '—';
+    return String(value);
+  }
+  function sameValue(a, b) {
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+
+  function submissionId(row) {
+    return row.id != null ? row.id : (row.submission_id != null ? row.submission_id : row.cutsheet_id);
+  }
+  function requestId(row) {
+    return row.id != null ? row.id : (row.request_id != null ? row.request_id : row.edit_request_id);
+  }
+  function requestSubmissionId(row) {
+    return row.submission_id != null ? row.submission_id : (row.cutsheet_id != null ? row.cutsheet_id : row.submission);
+  }
+  function normalizeSubmission(row) {
+    var answers = parseAnswers(row.answers);
+    return {
+      id: submissionId(row),
+      raw: row,
+      answers: answers,
+      farm: str(row.farm_name) || str(answers.farm_name) || 'Unnamed farm',
+      date: str(row.slaughter_date) || str(answers.slaughter_date),
+      species: str(answers.species),
+      status: row.status != null ? row.status : (answers.status != null ? answers.status : 'Submitted')
+    };
+  }
+
+  // --------------------------------------------------------------- messaging
+  function toast(message, kind) {
+    if (!els.toast) return;
+    els.toast.textContent = message;
+    els.toast.className = 'toast show' + (kind ? ' ' + kind : '');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { els.toast.className = 'toast'; }, 4200);
+  }
+  function showInline(element, message) {
+    if (!element) return;
+    element.textContent = message;
+    element.classList.remove('hidden');
+  }
+  function hideInline(element) {
+    if (element) element.classList.add('hidden');
+  }
+
+  // -------------------------------------------------------------------- auth
+  function signIn(email, password) {
+    // Staff sign-in uses the anon apikey header; no Bearer token exists yet.
+    return fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', {
+      method: 'POST',
+      headers: { apikey: ANON_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email, password: password }),
+      cache: 'no-store'
+    }).then(function (res) { return readJson(res, false); }).then(function (data) {
+      if (!data || !data.access_token) throw new Error('Sign-in did not return an access token.');
+      // Token lives in sessionStorage only — it disappears when the tab/session ends.
+      sessionStorage.setItem(TOKEN_KEY, data.access_token);
+      sessionStorage.setItem(EMAIL_KEY, (data.user && data.user.email) || email);
+      return data;
+    });
+  }
+
+  function signOut(message) {
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(EMAIL_KEY);
+    state.submissions = [];
+    state.editRequests = [];
+    state.selectedFarm = '';
+    state.current = null;
+    els.appScreen.classList.add('hidden');
+    els.loginScreen.classList.remove('hidden');
+    if (message) toast(message, 'error');
+  }
+
+  function showApp() {
+    els.loginScreen.classList.add('hidden');
+    els.appScreen.classList.remove('hidden');
+    els.signedInAs.textContent = sessionStorage.getItem(EMAIL_KEY) || 'Signed in';
+    setView('list');
+  }
+
+  // ---------------------------------------------------------------- REST glue
+  function apiFetch(url, options) {
+    var opts = options || {};
+    var token = sessionStorage.getItem(TOKEN_KEY);
+    var headers = { apikey: ANON_KEY };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    Object.keys(opts.headers || {}).forEach(function (k) { headers[k] = opts.headers[k]; });
+    if (opts.body != null && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+    return fetch(url, Object.assign({}, opts, { headers: headers, cache: 'no-store' }));
+  }
+
+  function readJson(res, handleAuth) {
+    return res.text().then(function (text) {
+      var data = null;
+      try { data = text ? JSON.parse(text) : null; }
+      catch (err) { data = text; }
+      if (!res.ok) {
+        if (handleAuth !== false && res.status === 401) {
+          signOut('Session expired — please sign in again.');
+        }
+        var msg = data && (data.message || data.msg || data.error_description || data.error);
+        throw new Error(typeof msg === 'string' && msg ? msg : 'Request failed (HTTP ' + res.status + ').');
+      }
+      return data;
+    });
+  }
+
+  function fetchSubmissions() {
+    // Top-level column is authoritative; JSON path is a fallback for older data.
+    // Either way we also sort client-side, then filter by week.
+    var base = SUPABASE_URL + '/rest/v1/cutsheet_submissions?select=*';
+    return apiFetch(base + '&order=slaughter_date.desc').then(function (res) {
+      if (!res.ok && res.status !== 401) {
+        return apiFetch(base + '&order=answers->>slaughter_date.desc');
+      }
+      return res;
+    }).then(function (res) { return readJson(res); }).then(function (rows) {
+      if (!Array.isArray(rows)) throw new Error('Unexpected submissions response.');
+      state.submissions = rows.map(normalizeSubmission).sort(function (a, b) {
+        // Descending slaughter date; ties keep server order.
+        return str(b.date).localeCompare(str(a.date));
+      });
+    });
+  }
+
+  function fetchEditRequests() {
+    return apiFetch(SUPABASE_URL + '/rest/v1/cutsheet_edit_requests?select=*&status=eq.pending')
+      .then(function (res) { return readJson(res); })
+      .then(function (rows) {
+        if (!Array.isArray(rows)) throw new Error('Unexpected edit requests response.');
+        state.editRequests = rows.filter(function (r) { return str(r.status) === 'pending'; });
+      });
+  }
+
+  function refreshAll() {
+    return Promise.allSettled([fetchSubmissions(), fetchEditRequests()]).then(function (results) {
+      results.forEach(function (result, index) {
+        if (result.status !== 'rejected') return;
+        var what = index === 0 ? 'submissions' : 'pending edits';
+        var message = 'Could not load ' + what + ': ' + result.reason.message;
+        if (index === 0) showInline(els.listError, message);
+        else showInline(els.editsError, message);
+        toast(message, 'error');
+      });
+      if (results[0].status === 'fulfilled') {
+        hideInline(els.listError);
+        renderFarmPicker();
+      }
+      if (results[1].status === 'fulfilled') {
+        hideInline(els.editsError);
+        renderEditBadge();
+      }
+      renderList();
+      if (state.view === 'edits') renderEdits();
+      if (state.view === 'detail') renderDetail();
+    });
+  }
+
+  function callRpc(name, body, successMessage) {
+    return apiFetch(SUPABASE_URL + '/rest/v1/rpc/' + name, {
+      method: 'POST',
+      body: JSON.stringify(body)
+    }).then(function (res) { return readJson(res); }).then(function () {
+      toast(successMessage, 'success');
+      return refreshAll();
+    });
+  }
+
+  // ------------------------------------------------------------ views / nav
+  function setView(view) {
+    state.view = view;
+    ['list', 'detail', 'edits'].forEach(function (name) {
+      els['view-' + name].classList.toggle('hidden', name !== view);
+      var tab = els['tab-' + name];
+      var active = name === view;
+      tab.classList.toggle('active', active);
+      if (active) tab.setAttribute('aria-current', 'page');
+      else tab.removeAttribute('aria-current');
+    });
+    els['tab-detail'].classList.toggle('hidden', view !== 'detail');
+    if (view === 'list') renderList();
+    if (view === 'edits') renderEdits();
+    if (view === 'detail') renderDetail();
+    window.scrollTo(0, 0);
+  }
+
+  // ----------------------------------------------------------- farm selector
+  function distinctFarms() {
+    var names = {};
+    state.submissions.forEach(function (s) { if (s.farm) names[s.farm] = true; });
+    return Object.keys(names).sort(function (a, b) { return a.localeCompare(b); });
+  }
+
+  function renderFarmPicker() {
+    var farms = distinctFarms();
+    var previous = state.selectedFarm;
+    els.farmSelect.replaceChildren.apply(els.farmSelect, [el('option', { value: '', text: 'All farms' })]
+      .concat(farms.map(function (name) { return el('option', { value: name, text: name }); })));
+    if (previous && farms.indexOf(previous) === -1) state.selectedFarm = '';
+    els.farmSelect.value = state.selectedFarm;
+
+    var chips = [el('button', {
+      type: 'button',
+      class: 'chip' + (state.selectedFarm ? '' : ' active'),
+      'data-farm': '',
+      'aria-pressed': String(!state.selectedFarm),
+      text: 'All farms',
+      onclick: function () { selectFarm(''); }
+    })].concat(farms.map(function (name) {
+      var active = name === state.selectedFarm;
+      return el('button', {
+        type: 'button',
+        class: 'chip' + (active ? ' active' : ''),
+        'data-farm': name,
+        'aria-pressed': String(active),
+        text: name,
+        onclick: function () { selectFarm(name); }
+      });
+    }));
+    els.farmChips.replaceChildren.apply(els.farmChips, chips);
+    els.farmActiveLabel.textContent = state.selectedFarm || 'All farms';
+  }
+
+  function selectFarm(name) {
+    state.selectedFarm = name || '';
+    els.farmSelect.value = state.selectedFarm;
+    Array.prototype.forEach.call(els.farmChips.querySelectorAll('.chip'), function (chip) {
+      var active = chip.getAttribute('data-farm') === state.selectedFarm;
+      chip.classList.toggle('active', active);
+      chip.setAttribute('aria-pressed', String(active));
+    });
+    els.farmActiveLabel.textContent = state.selectedFarm || 'All farms';
+    renderList();
+  }
+
+  // --------------------------------------------------------------- list view
+  function isoDate(date) {
+    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') +
+      '-' + String(date.getDate()).padStart(2, '0');
+  }
+  function currentWeekRange() {
+    var today = new Date();
+    var daysSinceMonday = (today.getDay() + 6) % 7;
+    var monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysSinceMonday);
+    var sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+    return { from: isoDate(monday), to: isoDate(sunday) };
+  }
+  function activeRange() {
+    var mode = els.period.value;
+    if (mode === 'week') {
+      var week = currentWeekRange();
+      return week.from + ' → ' + week.to + ' (current week)';
+    }
+    if (mode === 'custom') {
+      return (els.dateFrom.value || 'any date') + ' → ' + (els.dateTo.value || 'any date');
+    }
+    return 'all dates';
+  }
+  function pendingCount(submission) {
+    if (submission.id == null) return 0;
+    return state.editRequests.filter(function (r) {
+      return String(requestSubmissionId(r)) === String(submission.id);
+    }).length;
+  }
+  function filteredSubmissions() {
+    var mode = els.period.value;
+    var range = mode === 'week' ? currentWeekRange() : { from: '', to: '' };
+    var from = mode === 'custom' ? els.dateFrom.value : range.from;
+    var to = mode === 'custom' ? els.dateTo.value : range.to;
+    var species = els.species.value;
+    var farm = state.selectedFarm;
+    var search = els.farmSearch.value.trim().toLowerCase();
+
+    return state.submissions.filter(function (s) {
+      if (from && s.date && s.date < from) return false;
+      if (to && s.date && s.date > to) return false;
+      if (species && s.species !== species) return false;
+      if (farm && s.farm !== farm) return false; // exact farm from the picker
+      if (search && s.farm.toLowerCase().indexOf(search) === -1) return false; // plus free-text search
+      return true;
+    });
+  }
+  function renderList() {
+    var rows = filteredSubmissions();
+    els.submissionsBody.replaceChildren.apply(els.submissionsBody, rows.map(function (s) {
+      var pending = pendingCount(s);
+      return el('tr', {}, [
+        el('td', {}, [
+          el('strong', { text: s.farm }),
+          str(s.answers.contact_phone) ? el('div', { class: 'edit-meta', text: '☎ ' + s.answers.contact_phone }) : null
+        ]),
+        el('td', { text: s.date || '—' }),
+        el('td', { text: speciesLabel(s.species) }),
+        el('td', { class: 'num', text: String(num(s.answers.approx_birds)) }),
+        el('td', {}, el('span', { class: 'status-pill ' + statusClass(s.status), text: s.status || 'Submitted' })),
+        el('td', {}, pending
+          ? el('span', { class: 'pill pending', text: 'Yes (' + pending + ')' })
+          : el('span', { class: 'pill', text: 'No' })),
+        el('td', {}, el('button', {
+          type: 'button', class: 'btn btn-secondary btn-small', text: 'Open',
+          onclick: function () { openDetail(s.id); }
+        }))
+      ]);
+    }));
+    els.listEmpty.classList.toggle('hidden', rows.length > 0);
+    els.filterSummary.textContent = rows.length + ' of ' + state.submissions.length +
+      ' cut sheet(s) · ' + activeRange() + ' · farm: ' + (state.selectedFarm || 'All farms') +
+      (els.farmSearch.value.trim() ? ' · search: “' + els.farmSearch.value.trim() + '”' : '');
+  }
+  function openDetail(id) {
+    state.current = state.submissions.find(function (s) { return String(s.id) === String(id); }) || null;
+    if (state.current) setView('detail');
+    else toast('This cut sheet is no longer available.', 'error');
+  }
+
+  // ------------------------------------------------------------- detail view
+  function renderDetail() {
+    var fresh = state.current && state.submissions.find(function (s) {
+      return String(s.id) === String(state.current.id);
+    });
+    if (fresh) state.current = fresh;
+    var s = state.current;
+    if (!s) return;
+    var a = s.answers;
+    var turkey = s.species === 'turkey';
+
+    var flow = turkey ? buildTurkeyFlow(a) : buildBroilerFlow(a);
+    var content = [
+      card('Cut sheet summary', null, el('dl', { class: 'kv' },
+        kv('Farm', s.farm),
+        kv('Slaughter date', s.date || '—'),
+        kv('Species', speciesLabel(s.species)),
+        kv('Approx birds', String(num(a.approx_birds))),
+        kv('Status', s.status),
+        kv('Contact phone', str(a.contact_phone) || '—')
+      )),
+      flow,
+      buildServices(a, turkey ? 't' : 'b'),
+      buildOrgans(a, turkey ? 't' : 'b'),
+      buildBoneParts(a, turkey ? 't' : 'b'),
+      buildLabelsAndNotes(a)
+    ];
+    if (!turkey) content.splice(2, 0, buildBroilerPackExpectations(a));
+
+    els.detailBody.replaceChildren.apply(els.detailBody, content);
+    els.detailHeading.textContent = s.farm + ' — ' + (s.date || 'No date') + ' (' + speciesLabel(s.species) + ')';
+  }
+
+  function countTable(items) {
+    return makeTable(['Item', 'Birds'], items.map(function (item) {
+      return [
+        el('span', { class: item[2] ? 'primary' : '', text: item[1] }),
+        el('span', { class: 'count', text: String(item[0]) })
+      ];
+    }));
+  }
+
+  function buildBroilerFlow(a) {
+    var buckets = [
+      ['b_cut_whole', 'Whole birds', true],
+      ['b_cut_half', 'Half birds', true],
+      ['b_cut_spatch', 'Spatch-cocked birds', true],
+      ['b_cut_quarter', 'Quarter cut birds', true],
+      ['b_cut_full', 'Full cut birds', true],
+      ['b_ground_plain', 'Plain ground chicken', true],
+      ['b_sausage_hot_italian', 'Hot Italian sausage birds', true],
+      ['b_sausage_sweet_italian', 'Sweet Italian sausage birds', true],
+      ['b_sausage_breakfast', 'Breakfast sausage birds', true],
+      ['b_sausage_chorizo', 'Chorizo birds', true]
+    ];
+    var sum = 0;
+    var items = buckets.map(function (b) {
+      var count = num(effectiveValue(b[0], a));
+      sum += count;
+      return [count, b[1], b[2]];
+    });
+    var expected = num(effectiveValue('approx_birds', a));
+    var matches = sum === expected;
+    var diff = sum - expected;
+
+    var c = card('BIRD FLOW — primary buckets',
+      'whole + half + spatch + quarter + full + ground + all four sausage flavours',
+      el('div', {
+        class: 'flag ' + (matches ? 'ok' : 'bad'),
+        text: matches
+          ? '✓ Bird flow total ' + sum + ' matches approx birds (' + expected + ').'
+          : '⚠ MISMATCH: primary buckets total ' + sum + ' birds but approx birds = ' + expected +
+            ' (difference ' + (diff > 0 ? '+' : '') + diff + ').'
+      }),
+      countTable(items),
+      makeTable(['Totals', 'Birds'], [[
+        el('strong', { text: 'Sum of primary buckets' }),
+        el('span', { class: 'count', text: String(sum) })
+      ], {
+        className: 'total-row',
+        cells: [
+          el('strong', { text: 'Approx birds (from cut sheet)' }),
+          el('span', { class: 'count', text: String(expected) })
+        ]
+      }])
+    );
+    c.classList.add('flow-card');
+    return c;
+  }
+
+  function buildBroilerPackExpectations(a) {
+    var quarter = num(effectiveValue('b_cut_quarter', a));
+    var full = num(effectiveValue('b_cut_full', a));
+    var blocks = [];
+    if (quarter > 0) {
+      blocks.push(el('h4', { text: 'Quarter cut — ' + quarter + ' bird(s)' }));
+      blocks.push(makeTable(['Expected part', 'Quantity'], [
+        ['Leg-quarter packs', '2 per bird → ' + (quarter * 2) + ' packs'],
+        ['Split-breast packs', '2 per bird → ' + (quarter * 2) + ' packs'],
+        ['Whole wings (6 pk)', '1 per bird → ' + quarter + ' six-packs (' + (quarter * 6) + ' wings)'],
+        ['Bulk back boxes', '30 lb each → ' + quarter + ' box(es)']
+      ]));
+    }
+    if (full > 0) {
+      blocks.push(el('h4', { text: 'Full cut — ' + full + ' bird(s)' }));
+      blocks.push(makeTable(['Expected part', 'Quantity'], [
+        ['Boneless breasts', '1 lb per bird → ' + full + ' lb'],
+        ['Tenders', '1 lb per bird → ' + full + ' lb'],
+        ['Bone-in thigh 4-packs', '4 per bird → ' + (full * 4) + ' thighs in ' + full + ' four-packs'],
+        ['Drumstick 4-packs', '4 per bird → ' + (full * 4) + ' drumsticks in ' + full + ' four-packs'],
+        ['Wings (choose one style)', '12-pk split OR 6-pk whole per bird → ' + (full * 12) + ' split pieces / ' + (full * 6) + ' whole wings'],
+        ['Bulk back boxes', '30 lb each → ' + full + ' box(es)']
+      ]));
+    }
+    if (!blocks.length) blocks.push(el('p', { class: 'muted', text: 'No quarter-cut or full-cut birds on this cut sheet.' }));
+    return card('Expected pack counts (broiler)',
+      'per-bird quantities from CONTRACT.md, multiplied by bird count', blocks);
+  }
+
+  function buildTurkeyFlow(a) {
+    var whole = num(effectiveValue('t_whole_turkeys', a));
+    var full = num(effectiveValue('t_full_cut', a));
+    var other = [
+      ['t_ground_plain', 'Plain ground turkey', false],
+      ['t_sausage_hot_italian', 'Hot Italian sausage birds', false],
+      ['t_sausage_sweet_italian', 'Sweet Italian sausage birds', false],
+      ['t_sausage_breakfast', 'Breakfast sausage birds', false],
+      ['t_sausage_chorizo', 'Chorizo birds', false]
+    ].map(function (b) { return [num(effectiveValue(b[0], a)), b[1], b[2]]; });
+
+    var c = card('BIRD FLOW — whole / full cut',
+      'selected full-cut options are multiplied by the full-cut bird count below',
+      countTable([[whole, 'Whole turkeys', true], [full, 'Full-cut turkeys', true]].concat(other))
+    );
+    c.classList.add('flow-card');
+
+    var packRows = [
+      ['Breast packs', str(effectiveValue('t_breast_pack', a) || '1') + ' per bird',
+        num(effectiveValue('t_breast_pack', a) || 1) * full + ' breast pack(s)'],
+      ['Bone', str(effectiveValue('t_bone', a) || 'bone_in') === 'boneless' ? 'Boneless' : 'Bone-in',
+        'applies to all ' + full + ' full-cut bird(s)'],
+      ['Skin', str(effectiveValue('t_skin', a) || 'skin_on') === 'skinless' ? 'Skinless' : 'Skin-on',
+        'applies to all ' + full + ' full-cut bird(s)'],
+      ['Wings', str(effectiveValue('t_wings_pack', a) || '2') + ' packs per bird',
+        num(effectiveValue('t_wings_pack', a) || 2) * full + ' wing pack(s)'],
+      ['Thighs', str(effectiveValue('t_thighs_pack', a) || '2') + ' packs per bird',
+        num(effectiveValue('t_thighs_pack', a) || 2) * full + ' thigh pack(s)'],
+      ['Legs', str(effectiveValue('t_legs_pack', a) || '2') + ' packs per bird',
+        num(effectiveValue('t_legs_pack', a) || 2) * full + ' leg pack(s)']
+    ];
+    c.append(el('h4', { text: 'Full-cut pack expectations — ' + full + ' bird(s)' }));
+    c.append(makeTable(['Option', 'Selection', 'Expected for full cut'], packRows.map(function (r) {
+      return r.map(function (v) { return el('span', { text: String(v) }); });
+    })));
+    return c;
+  }
+
+  function buildServices(a, prefix) {
+    var keys = prefix === 'b'
+      ? [['b_deboned_thighs', 'Birds with thighs deboned'], ['b_deboned_drumsticks', 'Birds with drumsticks deboned']]
+      : [['t_deboned_thighs', 'Birds with thighs deboned'], ['t_deboned_drumsticks', 'Birds with drumsticks deboned']];
+    return card('Deboning services — not extra birds', 'may overlap the primary buckets',
+      el('p', { class: 'service-note', text: 'These are services applied to birds already counted in bird flow above. Do NOT add these counts to the bird total — the same bird can appear in several buckets.' }),
+      makeTable(['Service', 'Birds'], keys.map(function (k) {
+        return [el('span', { text: k[1] }), el('span', { class: 'count', text: String(num(effectiveValue(k[0], a))) })];
+      }))
+    );
+  }
+
+  function buildOrgans(a, prefix) {
+    var items = [
+      { label: 'Livers', pkg: prefix + '_livers_packaging', packs: prefix + '_livers_retail_packs' },
+      { label: 'Hearts', pkg: prefix + '_hearts_packaging', packs: prefix + '_hearts_retail_packs' }
+    ];
+    var rows = items.map(function (item) {
+      var packaging = effectiveValue(item.pkg, a);
+      var retail = str(packaging).toLowerCase() === 'retail';
+      return [
+        el('strong', { text: item.label }),
+        displayValue(item.pkg, packaging),
+        retail ? num(effectiveValue(item.packs, a)) + ' retail 1-lb pack(s)' : '— (bulk, no charge)'
+      ];
+    });
+    return card('Organs', 'bulk = no-charge 10 lb+ bag · retail = 1-lb packs',
+      makeTable(['Organ', 'Packaging', 'Retail packs'], rows),
+      el('p', { class: 'legend', text: 'Livers retail: $1 per 1-lb pack. Hearts retail: $2 per 1-lb pack. Bulk is a no-charge 10 lb+ bag.' })
+    );
+  }
+
+  function buildBoneParts(a, prefix) {
+    var keys = prefix === 'b'
+      ? [['b_feet', 'Feet'], ['b_neck', 'Necks'], ['b_stock_bag', 'Stock bags']]
+      : [['t_feet', 'Feet'], ['t_neck', 'Necks'], ['t_giblets', 'Giblets']];
+    return card('Bone parts / by-products', 'packing instruction',
+      makeTable(['Part', 'Instruction'], keys.map(function (k) {
+        return [el('strong', { text: k[1] }), displayValue(k[0], effectiveValue(k[0], a))];
+      })),
+      el('p', { class: 'legend', text: 'ALL = pack each individually · BULK (blank on paper) = remaining bones to no-charge bulk boxes · a number = that many packs.' })
+    );
+  }
+
+  function buildLabelsAndNotes(a) {
+    return card('Labels & notes', null,
+      el('dl', { class: 'kv' },
+        kv('Custom labels', displayValue('custom_labels', effectiveValue('custom_labels', a))),
+        kv('Label text / instructions', str(a.custom_label_notes) || '—')
+      ),
+      el('h4', { text: 'General notes' }),
+      el('div', { class: 'notes', text: str(a.notes) || '—' })
+    );
+  }
+
+  // --------------------------------------------------- pending edit requests
+  function renderEditBadge() {
+    var count = state.editRequests.length;
+    els.editBadge.textContent = String(count);
+    els.editBadge.classList.toggle('hidden', count === 0);
+  }
+
+  function renderEdits() {
+    var pending = state.editRequests.filter(function (r) { return str(r.status) === 'pending'; });
+    els.editsBody.replaceChildren.apply(els.editsBody, pending.length
+      ? pending.map(buildEditCard)
+      : [el('p', { class: 'empty', text: 'No pending edit requests.' })]);
+  }
+
+  function collectKeys(original, proposed) {
+    return KEY_ORDER.filter(function (k) { return hasOwn(original, k) || hasOwn(proposed, k); })
+      .concat(Object.keys(proposed).filter(function (k) { return KEY_ORDER.indexOf(k) === -1; }).sort())
+      .concat(Object.keys(original).filter(function (k) {
+        return KEY_ORDER.indexOf(k) === -1 && !hasOwn(proposed, k);
+      }).sort());
+  }
+
+  function buildEditCard(req) {
+    var id = requestId(req);
+    var submission = state.submissions.find(function (s) {
+      return s.id != null && String(s.id) === String(requestSubmissionId(req));
+    });
+    var original = submission ? submission.answers : {};
+    var proposed = parseAnswers(req.proposed_answers);
+    var keys = collectKeys(original, proposed);
+    var changed = keys.filter(function (k) {
+      return !sameValue(effectiveValue(k, original), effectiveValue(k, proposed));
+    });
+
+    var rows = keys.map(function (k) {
+      var o = effectiveValue(k, original);
+      var p = effectiveValue(k, proposed);
+      var isChanged = !sameValue(o, p);
+      return {
+        className: isChanged ? 'changed' : '',
+        cells: [
+          el('span', { class: 'field-name', text: labelFor(k) }),
+          displayValue(k, o),
+          displayValue(k, p),
+          isChanged ? el('span', { class: 'pill pending', text: 'Changed' }) : ''
+        ]
+      };
+    });
+
+    var reasonInput = el('input', {
+      type: 'text', placeholder: 'Reason for rejection…', 'aria-label': 'Reason for rejection'
+    });
+    var rejectBox = el('div', { class: 'reject-box hidden' }, [
+      el('div', { class: 'field' }, [
+        el('label', { text: 'Reason (required)' }),
+        reasonInput
+      ]),
+      el('button', {
+        type: 'button', class: 'btn btn-danger btn-small', text: 'Confirm reject',
+        onclick: function () {
+          var reason = reasonInput.value.trim();
+          if (!reason) { toast('Please enter a rejection reason.', 'error'); reasonInput.focus(); return; }
+          runRpcAction('reject', req, reason, this);
+        }
+      }),
+      el('button', {
+        type: 'button', class: 'btn btn-ghost btn-small', text: 'Cancel',
+        onclick: function () { rejectBox.classList.add('hidden'); }
+      })
+    ]);
+
+    var cardNode = el('article', { class: 'card edit-card' }, [
+      el('div', { class: 'edit-head' }, [
+        el('div', {}, [
+          el('h3', { text: submission ? submission.farm : 'Unknown farm' }),
+          el('div', { class: 'edit-meta', text:
+            (submission ? submission.date + ' · ' + speciesLabel(submission.species) + ' · ' : '') +
+            'Request: ' + String(id != null ? id : '—') }),
+          el('div', { class: 'edit-meta', text: 'Client notes: ' + (str(req.notes) || '—') })
+        ]),
+        el('span', { class: 'pill pending', text: changed.length + ' field(s) changed' })
+      ]),
+      keys.length ? makeTable(['Field', 'Original answers', 'Proposed answers', ''], rows, 'diff')
+        : el('p', { class: 'muted', text: 'No answer fields were included in this request.' }),
+      el('div', { class: 'edit-actions' }, [
+        el('button', {
+          type: 'button', class: 'btn btn-primary btn-small', text: 'Approve',
+          onclick: function () { runRpcAction('approve', req, '', this); }
+        }),
+        el('button', {
+          type: 'button', class: 'btn btn-secondary btn-small', text: 'Reject…',
+          onclick: function () { rejectBox.classList.remove('hidden'); reasonInput.focus(); }
+        })
+      ]),
+      rejectBox
+    ]);
+    return cardNode;
+  }
+
+  function runRpcAction(action, req, reason, button) {
+    var id = requestId(req);
+    if (id == null) { toast('This request has no id; cannot ' + action + '.', 'error'); return; }
+    var isApprove = action === 'approve';
+    var endpoint = isApprove ? 'approve_cutsheet_edit' : 'reject_cutsheet_edit';
+    var payload = isApprove
+      ? { p_request_id: id }
+      : { p_request_id: id, p_reason: reason };
+
+    // Guard against double-submits while the RPC is in flight. The reject
+    // confirm button lives in .reject-box, so disable within the whole card.
+    var card = button.closest('.edit-card');
+    function setDisabled(disabled) {
+      if (!card) return;
+      Array.prototype.forEach.call(card.querySelectorAll('button'), function (b) {
+        b.disabled = disabled;
+      });
+    }
+    setDisabled(true);
+    callRpc(endpoint, payload, isApprove ? 'Edit request approved.' : 'Edit request rejected.')
+      .catch(function (err) { toast('Action failed: ' + err.message, 'error'); })
+      .finally(function () { setDisabled(false); });
+  }
+
+  // --------------------------------------------------------------- bootstrap
+  function wireEvents() {
+    els.loginForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      hideInline(els.loginError);
+      els.loginSubmit.disabled = true;
+      var email = els.loginEmail.value.trim();
+      var password = els.loginPassword.value;
+      signIn(email, password).then(function () {
+        els.loginPassword.value = '';
+        showApp();
+        return refreshAll();
+      }).catch(function (err) {
+        showInline(els.loginError, err.message || 'Sign-in failed.');
+      }).finally(function () { els.loginSubmit.disabled = false; });
+    });
+
+    els.signOut.addEventListener('click', function () { signOut('Signed out.'); });
+    els.refreshList.addEventListener('click', function () { refreshAll(); });
+    els.refreshEdits.addEventListener('click', function () { refreshAll(); });
+    els.detailBack.addEventListener('click', function () { setView('list'); });
+
+    ['tab-list', 'tab-detail', 'tab-edits'].forEach(function (id) {
+      els[id].addEventListener('click', function () { setView(els[id].getAttribute('data-view')); });
+    });
+
+    els.period.addEventListener('change', function () {
+      els.customRange.classList.toggle('hidden', els.period.value !== 'custom');
+      renderList();
+    });
+    els.dateFrom.addEventListener('change', renderList);
+    els.dateTo.addEventListener('change', renderList);
+    els.species.addEventListener('change', renderList);
+    els.farmSearch.addEventListener('input', renderList);
+    els.farmSelect.addEventListener('change', function () { selectFarm(els.farmSelect.value); });
+  }
+
+  registerServiceWorker();
+
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {
+        // Offline shell is optional; the dashboard still works online without it.
+      });
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    els = {
+      loginScreen: document.getElementById('login-screen'),
+      appScreen: document.getElementById('app-screen'),
+      loginForm: document.getElementById('login-form'),
+      loginEmail: document.getElementById('login-email'),
+      loginPassword: document.getElementById('login-password'),
+      loginSubmit: document.getElementById('login-submit'),
+      loginError: document.getElementById('login-error'),
+      configWarning: document.getElementById('config-warning'),
+      signedInAs: document.getElementById('signed-in-as'),
+      signOut: document.getElementById('sign-out'),
+      toast: document.getElementById('toast'),
+      'tab-list': document.getElementById('tab-list'),
+      'tab-detail': document.getElementById('tab-detail'),
+      'tab-edits': document.getElementById('tab-edits'),
+      'view-list': document.getElementById('view-list'),
+      'view-detail': document.getElementById('view-detail'),
+      'view-edits': document.getElementById('view-edits'),
+      detailBody: document.getElementById('detail-body'),
+      detailHeading: document.getElementById('detail-heading'),
+      detailBack: document.getElementById('detail-back'),
+      refreshList: document.getElementById('refresh-list'),
+      refreshEdits: document.getElementById('refresh-edits'),
+      listError: document.getElementById('list-error'),
+      editsError: document.getElementById('edits-error'),
+      listEmpty: document.getElementById('list-empty'),
+      submissionsBody: document.getElementById('submissions-body'),
+      filterSummary: document.getElementById('filter-summary'),
+      period: document.getElementById('filter-period'),
+      customRange: document.getElementById('custom-range'),
+      dateFrom: document.getElementById('filter-date-from'),
+      dateTo: document.getElementById('filter-date-to'),
+      species: document.getElementById('filter-species'),
+      farmSelect: document.getElementById('filter-farm-select'),
+      farmChips: document.getElementById('farm-chips'),
+      farmActiveLabel: document.getElementById('farm-active-label'),
+      farmSearch: document.getElementById('filter-farm'),
+      editsBody: document.getElementById('edits-body'),
+      editBadge: document.getElementById('edit-badge')
+    };
+    wireEvents();
+
+    if (!SUPABASE_URL || !ANON_KEY) {
+      els.configWarning.classList.remove('hidden');
+      els.loginSubmit.disabled = true;
+      return;
+    }
+    if (sessionStorage.getItem(TOKEN_KEY)) {
+      showApp();
+      refreshAll();
+    }
+  });
+})();

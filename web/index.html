@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2f6b3c">
+  <meta name="description" content="Farm cut sheets for Chickentown Processing. No login, works offline after first load.">
+  <title>Chickentown Cut Sheets</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="wrap">
+      <h1>Chickentown Cut Sheets</h1>
+      <p class="header-sub">One sheet per farm, slaughter date and bird type. No login needed.</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- Shown when config.js is missing or incomplete (see README.md). -->
+    <div id="configWarning" class="notice notice-warn" hidden></div>
+
+    <!-- Always available: connection state, queued item count, and manual retry. -->
+    <div class="sync-bar">
+      <span id="syncText" aria-live="polite">Checking connection…</span>
+      <button type="button" id="syncNowBtn" class="btn btn-sm">Sync now</button>
+    </div>
+
+    <div id="statusMessage" class="notice" role="status" aria-live="polite" hidden></div>
+
+    <!-- Edit mode banner. Edits are proposals, never overwrites. -->
+    <div id="editBanner" class="card edit-banner" hidden>
+      <h2 id="editBannerTitle">Editing a cut sheet</h2>
+      <p id="editBannerText"></p>
+      <p class="help">
+        Your changes are sent as an <strong>edit request</strong>. The original stays on file
+        until a manager approves the change.
+      </p>
+      <div class="field">
+        <label for="editReason">Reason for edit (optional)</label>
+        <input type="text" id="editReason" maxlength="500" placeholder="e.g. corrected bird count">
+      </div>
+    </div>
+
+    <form id="cutSheetForm" novalidate>
+      <!-- ================= Header / common keys ================= -->
+      <fieldset class="card">
+        <legend class="card-legend"><span id="formHeading">New cut sheet</span></legend>
+
+        <div class="field-grid">
+          <div class="field field-wide">
+            <label for="farm_name">Farm name <span class="req">*</span></label>
+            <input type="text" id="farm_name" autocomplete="organization" placeholder="e.g. Miller Family Farm">
+          </div>
+
+          <div class="field">
+            <label for="contact_phone">Contact phone <span class="req">*</span></label>
+            <input type="tel" id="contact_phone" autocomplete="tel" placeholder="(555) 123-4567">
+          </div>
+
+          <div class="field">
+            <label for="slaughter_date">Slaughter date <span class="req">*</span></label>
+            <input type="date" id="slaughter_date">
+          </div>
+
+          <div class="field">
+            <label for="approx_birds">Approx. birds <span class="req">*</span></label>
+            <input type="number" id="approx_birds" min="0" step="1" inputmode="numeric" placeholder="0">
+            <p class="help">Whole number, 0 or more. We only warn if the cut counts do not match.</p>
+          </div>
+        </div>
+
+        <div class="toggle-card">
+          <label class="switch-row">
+            <input type="checkbox" id="custom_labels">
+            <span class="switch-text">
+              <strong>Custom labels</strong>
+              <span class="help">Check if you are supplying your own labels.</span>
+            </span>
+          </label>
+          <p class="notice notice-warn inline-note">
+            Custom labels must be physically supplied to CPS. Billing and pricing are handled by CPS staff.
+          </p>
+          <div class="field" id="customLabelNotesWrap" hidden>
+            <label for="custom_label_notes">Label text / instructions</label>
+            <textarea id="custom_label_notes" rows="3" placeholder="What should the labels say? Any special instructions?"></textarea>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="notes">General notes (optional)</label>
+          <textarea id="notes" rows="3" placeholder="Anything else CPS should know"></textarea>
+        </div>
+      </fieldset>
+
+      <!-- ================= Species switch ================= -->
+      <section class="card">
+        <h2>Bird type</h2>
+        <div class="segmented" role="group" aria-label="Bird type">
+          <button type="button" class="seg-btn is-active" data-species="broiler" aria-pressed="true">Broiler</button>
+          <button type="button" class="seg-btn" data-species="turkey" aria-pressed="false">Turkey</button>
+        </div>
+        <p class="help">Only the selected section is used — the other section is sent as empty defaults.</p>
+      </section>
+
+      <!-- ================= Broiler keys (b_*) ================= -->
+      <section id="broilerSection" class="card species-section">
+        <h2>Broiler cut sheet</h2>
+
+        <h3>How the birds are cut</h3>
+        <p class="help">Check any number of styles and enter the bird count for each one.</p>
+        <div class="choice-grid">
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="b_cut_whole"> <span>Whole birds</span></label>
+            <input type="number" class="count-input" data-count="b_cut_whole" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Number of whole birds" placeholder="0">
+          </div>
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="b_cut_half"> <span>Half birds</span></label>
+            <input type="number" class="count-input" data-count="b_cut_half" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Number of half birds" placeholder="0">
+          </div>
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="b_cut_spatch"> <span>Spatch-cocked birds</span></label>
+            <input type="number" class="count-input" data-count="b_cut_spatch" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Number of spatch-cocked birds" placeholder="0">
+          </div>
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="b_cut_quarter"> <span>Quarter cut birds</span></label>
+            <input type="number" class="count-input" data-count="b_cut_quarter" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Number of quarter cut birds" placeholder="0">
+          </div>
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="b_cut_full"> <span>Full cut birds</span></label>
+            <input type="number" class="count-input" data-count="b_cut_full" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Number of full cut birds" placeholder="0">
+          </div>
+        </div>
+        <p class="help small">
+          Quarter cut: 2 leg-quarter packs, 2 split-breast packs, 1 whole-wings (6 pk), bulk back boxes.<br>
+          Full cut: 1 lb boneless breasts, 1 lb tenders, 4-pk thighs, 4-pk drumsticks, split/whole wings, bulk back boxes.
+        </p>
+
+        <h3>Deboning services</h3>
+        <p class="help">Services on birds above — do <strong>not</strong> add these to the bird total.</p>
+        <div class="choice-grid">
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="b_deboned_thighs"> <span>Thighs deboned</span></label>
+            <input type="number" class="count-input" data-count="b_deboned_thighs" min="0" step="1" inputmode="numeric" aria-label="Birds with thighs deboned" placeholder="0">
+          </div>
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="b_deboned_drumsticks"> <span>Drumsticks deboned</span></label>
+            <input type="number" class="count-input" data-count="b_deboned_drumsticks" min="0" step="1" inputmode="numeric" aria-label="Birds with drumsticks deboned" placeholder="0">
+          </div>
+        </div>
+
+        <h3>Ground</h3>
+        <div class="choice-grid">
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="b_ground_plain"> <span>Plain ground chicken</span></label>
+            <input type="number" class="count-input" data-count="b_ground_plain" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Birds for plain ground chicken" placeholder="0">
+          </div>
+        </div>
+
+        <h3>Sausage</h3>
+        <p class="help">Pick any flavors and enter a bird count for each.</p>
+        <div class="choice-grid">
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="b_sausage_hot_italian"> <span>Hot Italian</span></label>
+            <input type="number" class="count-input" data-count="b_sausage_hot_italian" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Birds for Hot Italian sausage" placeholder="0">
+          </div>
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="b_sausage_sweet_italian"> <span>Sweet Italian</span></label>
+            <input type="number" class="count-input" data-count="b_sausage_sweet_italian" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Birds for Sweet Italian sausage" placeholder="0">
+          </div>
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="b_sausage_breakfast"> <span>Breakfast</span></label>
+            <input type="number" class="count-input" data-count="b_sausage_breakfast" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Birds for Breakfast sausage" placeholder="0">
+          </div>
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="b_sausage_chorizo"> <span>Chorizo</span></label>
+            <input type="number" class="count-input" data-count="b_sausage_chorizo" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Birds for Chorizo sausage" placeholder="0">
+          </div>
+        </div>
+
+        <h3>Livers &amp; hearts</h3>
+        <fieldset class="subcard">
+          <legend>Livers</legend>
+          <div class="radio-row">
+            <label class="radio-pill"><input type="radio" name="b_livers_packaging" value="bulk" checked> <span>Bulk — no charge, 10 lb+ bag</span></label>
+            <label class="radio-pill"><input type="radio" name="b_livers_packaging" value="retail"> <span>Retail — $1 per 1-lb pack</span></label>
+          </div>
+          <div class="field retail-only" id="b_livers_retail_wrap" hidden>
+            <label for="b_livers_retail_packs">Retail 1-lb packs</label>
+            <input type="number" id="b_livers_retail_packs" min="0" step="1" inputmode="numeric" placeholder="0">
+          </div>
+        </fieldset>
+        <fieldset class="subcard">
+          <legend>Hearts</legend>
+          <div class="radio-row">
+            <label class="radio-pill"><input type="radio" name="b_hearts_packaging" value="bulk" checked> <span>Bulk — no charge, 10 lb+ bag</span></label>
+            <label class="radio-pill"><input type="radio" name="b_hearts_packaging" value="retail"> <span>Retail — $2 per 1-lb pack</span></label>
+          </div>
+          <div class="field retail-only" id="b_hearts_retail_wrap" hidden>
+            <label for="b_hearts_retail_packs">Retail 1-lb packs</label>
+            <input type="number" id="b_hearts_retail_packs" min="0" step="1" inputmode="numeric" placeholder="0">
+          </div>
+        </fieldset>
+
+        <h3>Bone parts</h3>
+        <p class="help">
+          For each part enter <strong>ALL</strong> (pack each individually), <strong>BULK</strong>
+          (remaining bones to a no-charge bulk box — left blank on paper), or a whole number of packs.
+        </p>
+        <div class="field-grid">
+          <div class="field">
+            <label for="b_feet">Feet</label>
+            <input type="text" id="b_feet" class="bone-input" inputmode="text" placeholder="ALL, BULK, or a number">
+          </div>
+          <div class="field">
+            <label for="b_neck">Neck</label>
+            <input type="text" id="b_neck" class="bone-input" inputmode="text" placeholder="ALL, BULK, or a number">
+          </div>
+          <div class="field">
+            <label for="b_stock_bag">Stock bag</label>
+            <input type="text" id="b_stock_bag" class="bone-input" inputmode="text" placeholder="ALL, BULK, or a number">
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= Turkey keys (t_*) ================= -->
+      <section id="turkeySection" class="card species-section" hidden>
+        <h2>Turkey cut sheet</h2>
+
+        <h3>How the birds are cut</h3>
+        <div class="choice-grid">
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="t_whole_turkeys"> <span>Whole turkeys</span></label>
+            <input type="number" class="count-input" data-count="t_whole_turkeys" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Number of whole turkeys" placeholder="0">
+          </div>
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="t_full_cut"> <span>Full-cut turkeys</span></label>
+            <input type="number" class="count-input" data-count="t_full_cut" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Number of full-cut turkeys" placeholder="0">
+          </div>
+        </div>
+
+        <fieldset class="subcard" id="turkeyFullCutOptions">
+          <legend>Full-cut options</legend>
+          <p class="help">These choices apply to every full-cut turkey above.</p>
+          <div class="field-grid">
+            <div class="field">
+              <label for="t_breast_pack">Breast packs per bird</label>
+              <select id="t_breast_pack">
+                <option value="1" selected>1 pack</option>
+                <option value="2">2 packs</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="t_bone">Bone</label>
+              <select id="t_bone">
+                <option value="bone_in" selected>Bone-in</option>
+                <option value="boneless">Boneless</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="t_skin">Skin</label>
+              <select id="t_skin">
+                <option value="skin_on" selected>Skin-on</option>
+                <option value="skinless">Skinless</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="t_wings_pack">Wings packs per bird</label>
+              <select id="t_wings_pack">
+                <option value="2" selected>2-pack</option>
+                <option value="4">4-pack</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="t_thighs_pack">Thighs packs per bird</label>
+              <select id="t_thighs_pack">
+                <option value="2" selected>2-pack</option>
+                <option value="4">4-pack</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="t_legs_pack">Legs packs per bird</label>
+              <select id="t_legs_pack">
+                <option value="2" selected>2-pack</option>
+                <option value="4">4-pack</option>
+              </select>
+            </div>
+          </div>
+        </fieldset>
+
+        <h3>Deboning services</h3>
+        <p class="help">Services on birds above — do <strong>not</strong> add these to the bird total.</p>
+        <div class="choice-grid">
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="t_deboned_thighs"> <span>Thighs deboned</span></label>
+            <input type="number" class="count-input" data-count="t_deboned_thighs" min="0" step="1" inputmode="numeric" aria-label="Birds with thighs deboned" placeholder="0">
+          </div>
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="t_deboned_drumsticks"> <span>Drumsticks deboned</span></label>
+            <input type="number" class="count-input" data-count="t_deboned_drumsticks" min="0" step="1" inputmode="numeric" aria-label="Birds with drumsticks deboned" placeholder="0">
+          </div>
+        </div>
+
+        <h3>Ground</h3>
+        <div class="choice-grid">
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="t_ground_plain"> <span>Plain ground turkey</span></label>
+            <input type="number" class="count-input" data-count="t_ground_plain" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Birds for plain ground turkey" placeholder="0">
+          </div>
+        </div>
+
+        <h3>Sausage</h3>
+        <div class="choice-grid">
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="t_sausage_hot_italian"> <span>Hot Italian</span></label>
+            <input type="number" class="count-input" data-count="t_sausage_hot_italian" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Birds for Hot Italian sausage" placeholder="0">
+          </div>
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="t_sausage_sweet_italian"> <span>Sweet Italian</span></label>
+            <input type="number" class="count-input" data-count="t_sausage_sweet_italian" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Birds for Sweet Italian sausage" placeholder="0">
+          </div>
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="t_sausage_breakfast"> <span>Breakfast</span></label>
+            <input type="number" class="count-input" data-count="t_sausage_breakfast" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Birds for Breakfast sausage" placeholder="0">
+          </div>
+          <div class="choice-row is-off">
+            <label class="choice-label"><input type="checkbox" data-toggle="t_sausage_chorizo"> <span>Chorizo</span></label>
+            <input type="number" class="count-input" data-count="t_sausage_chorizo" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Birds for Chorizo sausage" placeholder="0">
+          </div>
+        </div>
+
+        <h3>Livers &amp; hearts</h3>
+        <fieldset class="subcard">
+          <legend>Livers</legend>
+          <div class="radio-row">
+            <label class="radio-pill"><input type="radio" name="t_livers_packaging" value="bulk" checked> <span>Bulk — no charge, 10 lb+ bag</span></label>
+            <label class="radio-pill"><input type="radio" name="t_livers_packaging" value="retail"> <span>Retail — $1 per 1-lb pack</span></label>
+          </div>
+          <div class="field retail-only" id="t_livers_retail_wrap" hidden>
+            <label for="t_livers_retail_packs">Retail 1-lb packs</label>
+            <input type="number" id="t_livers_retail_packs" min="0" step="1" inputmode="numeric" placeholder="0">
+          </div>
+        </fieldset>
+        <fieldset class="subcard">
+          <legend>Hearts</legend>
+          <div class="radio-row">
+            <label class="radio-pill"><input type="radio" name="t_hearts_packaging" value="bulk" checked> <span>Bulk — no charge, 10 lb+ bag</span></label>
+            <label class="radio-pill"><input type="radio" name="t_hearts_packaging" value="retail"> <span>Retail — $2 per 1-lb pack</span></label>
+          </div>
+          <div class="field retail-only" id="t_hearts_retail_wrap" hidden>
+            <label for="t_hearts_retail_packs">Retail 1-lb packs</label>
+            <input type="number" id="t_hearts_retail_packs" min="0" step="1" inputmode="numeric" placeholder="0">
+          </div>
+        </fieldset>
+
+        <h3>Bone parts</h3>
+        <p class="help">
+          For each part enter <strong>ALL</strong> (pack each individually), <strong>BULK</strong>
+          (remaining bones to a no-charge bulk box — left blank on paper), or a whole number of packs.
+        </p>
+        <div class="field-grid">
+          <div class="field">
+            <label for="t_feet">Feet</label>
+            <input type="text" id="t_feet" class="bone-input" inputmode="text" placeholder="ALL, BULK, or a number">
+          </div>
+          <div class="field">
+            <label for="t_neck">Neck</label>
+            <input type="text" id="t_neck" class="bone-input" inputmode="text" placeholder="ALL, BULK, or a number">
+          </div>
+          <div class="field">
+            <label for="t_giblets">Giblets</label>
+            <input type="text" id="t_giblets" class="bone-input" inputmode="text" placeholder="ALL, BULK, or a number">
+          </div>
+        </div>
+      </section>
+
+      <!-- Non-blocking warning + blocking validation errors. -->
+      <div id="warningBox" class="notice notice-warn" hidden role="status" aria-live="polite"></div>
+      <div id="errorSummary" class="notice notice-error" hidden role="alert"></div>
+
+      <div class="form-actions">
+        <button type="submit" id="submitBtn" class="btn btn-primary btn-block">Submit cut sheet</button>
+        <button type="button" id="cancelEditBtn" class="btn btn-block" hidden>Cancel edit</button>
+        <p class="help small">Saved on this device first, then sent to CPS as soon as you are online.</p>
+      </div>
+    </form>
+
+    <section class="card" aria-labelledby="recentTitle">
+      <h2 id="recentTitle">Recent cut sheets</h2>
+      <p class="help">Stored on <strong>this device only</strong>. Clearing browser site data removes them.</p>
+      <div id="recentList"></div>
+    </section>
+  </main>
+
+  <footer class="wrap app-footer">
+    <p>Pricing and billing are handled by Chickentown Processing staff. Custom labels must be physically supplied.</p>
+  </footer>
+
+  <!-- config.js is injected at deploy time; config.example.js shows the shape. -->
+  <script src="./config.js"></script>
+  <script src="./app.js" defer></script>
+</body>
+</html>

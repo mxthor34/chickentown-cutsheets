@@ -1,0 +1,863 @@
+/*
+ * Chickentown cut sheets — client application logic.
+ *
+ * Plain JavaScript, no framework, no build step. The REST shape and every
+ * field name come from ../CONTRACT.md — keep the two in sync.
+ *
+ * Data lives in three localStorage keys:
+ *   records  - one entry per cut sheet made on this device. Its `submission_id`
+ *              is the UUID v4 this client generated and sent as `id`.
+ *   queue    - pending network operations (create submission / request edit)
+ *   draft    - the in-progress new sheet, so a reload does not lose work
+ *
+ * Edits NEVER overwrite a stored submission. They create a separate edit
+ * request with proposed_answers for a manager to approve.
+ */
+(function () {
+  'use strict';
+
+  // ---------------------------------------------------------------- constants
+  var STORE_RECORDS = 'rbf_cutsheet_records_v1';
+  var STORE_QUEUE = 'rbf_cutsheet_queue_v1';
+  var STORE_DRAFT = 'rbf_cutsheet_draft_v1';
+  var RETRY_MS = 60000; // retry queued operations every minute
+
+  // Bird counts, grouped by role. Services are NOT part of the primary total.
+  var BROILER_PRIMARY = [
+    'b_cut_whole', 'b_cut_half', 'b_cut_spatch', 'b_cut_quarter', 'b_cut_full',
+    'b_ground_plain',
+    'b_sausage_hot_italian', 'b_sausage_sweet_italian',
+    'b_sausage_breakfast', 'b_sausage_chorizo'
+  ];
+  var BROILER_SERVICE = ['b_deboned_thighs', 'b_deboned_drumsticks'];
+
+  var TURKEY_PRIMARY = [
+    't_whole_turkeys', 't_full_cut', 't_ground_plain',
+    't_sausage_hot_italian', 't_sausage_sweet_italian',
+    't_sausage_breakfast', 't_sausage_chorizo'
+  ];
+  var TURKEY_SERVICE = ['t_deboned_thighs', 't_deboned_drumsticks'];
+
+  // Organs have a packaging mode + a retail pack count used only in retail mode.
+  var ORGAN_KEYS = [
+    'b_livers', 'b_hearts', 't_livers', 't_hearts'
+  ];
+  // Bone parts accept ALL, BULK, or a numeric pack count.
+  var BONE_KEYS = [
+    'b_feet', 'b_neck', 'b_stock_bag',
+    't_feet', 't_neck', 't_giblets'
+  ];
+  // Every numeric key in the contract (count fields + retail pack fields).
+  var NUMBER_KEYS = [].concat(
+    BROILER_PRIMARY, BROILER_SERVICE, TURKEY_PRIMARY, TURKEY_SERVICE,
+    ORGAN_KEYS.map(function (k) { return k + '_retail_packs'; })
+  );
+
+  var EDIT_SENT_MESSAGE = 'Edit request sent — awaiting manager approval';
+
+  // ---------------------------------------------------------------- dom refs
+  var form = document.getElementById('cutSheetForm');
+  var el = function (id) { return document.getElementById(id); };
+
+  // Current UI state (not persisted as its own key; species lives in answers).
+  var speciesState = 'broiler';
+  var editingIndex = -1;   // index into the records array while editing
+  var editingLocalId = null;
+  var flushing = false;
+
+  // ---------------------------------------------------------------- utilities
+  function now() { return new Date().toISOString(); }
+
+  // UUID v4. Supabase generates no id for anon inserts (no RETURNING), so the
+  // client supplies one and keeps it as the local record's submission_id.
+  function uuidv4() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+      return window.crypto.randomUUID();
+    }
+    // Fallback for older browsers / non-secure contexts.
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+      var r = Math.random() * 16 | 0;
+      var v = c === 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  // Coerce anything into a non-negative integer (validation rejects bad input
+  // separately; this is just for building the JSON payload).
+  function toCount(value) {
+    var n = parseInt(value, 10);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+
+  function load(key, fallback) {
+    try {
+      var raw = window.localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function save(key, value) {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (e) {
+      showStatus('This browser could not save locally. Check storage settings.', 'error');
+      return false;
+    }
+  }
+
+  function loadRecords() {
+    var records = load(STORE_RECORDS, []);
+    return Array.isArray(records) ? records : [];
+  }
+
+  function saveRecords(records) { save(STORE_RECORDS, records); }
+
+  function loadQueue() {
+    var queue = load(STORE_QUEUE, []);
+    return Array.isArray(queue) ? queue : [];
+  }
+
+  function saveQueue(queue) { save(STORE_QUEUE, queue); }
+
+  function config() {
+    return window.RBF_CUTSHEET_CONFIG || { SUPABASE_URL: '', SUPABASE_ANON_KEY: '' };
+  }
+
+  function configReady() {
+    var c = config();
+    return !!(c.SUPABASE_URL && c.SUPABASE_ANON_KEY);
+  }
+
+  function showStatus(message, kind) {
+    var box = el('statusMessage');
+    if (!box) return;
+    box.hidden = false;
+    box.className = 'notice notice-' + (kind || 'info');
+    box.textContent = message;
+  }
+
+  function hideStatus() {
+    var box = el('statusMessage');
+    if (box) { box.hidden = true; box.textContent = ''; }
+  }
+
+  // --------------------------------------------------------- answer assembly
+  // Build a COMPLETE answers object: every key from the contract is present,
+  // with neutral defaults for the species that is not currently selected.
+  function defaultAnswers(species) {
+    var a = {
+      farm_name: '',
+      contact_phone: '',
+      slaughter_date: '',
+      species: species,
+      approx_birds: 0,
+      custom_labels: false,
+      custom_label_notes: '',
+      notes: ''
+    };
+    NUMBER_KEYS.forEach(function (key) { a[key] = 0; });
+    ORGAN_KEYS.forEach(function (key) { a[key + '_packaging'] = 'bulk'; });
+    BONE_KEYS.forEach(function (key) { a[key] = 'BULK'; });
+
+    // Turkey full-cut option defaults (contract: 1, bone_in, skin_on, 2/2/2).
+    a.t_breast_pack = 1;
+    a.t_bone = 'bone_in';
+    a.t_skin = 'skin_on';
+    a.t_wings_pack = 2;
+    a.t_thighs_pack = 2;
+    a.t_legs_pack = 2;
+    return a;
+  }
+
+  function buildAnswers() {
+    var species = speciesState;
+    var a = defaultAnswers(species);
+    var prefix = species[0]; // 'b' or 't'
+
+    a.farm_name = el('farm_name').value.trim();
+    a.contact_phone = el('contact_phone').value.trim();
+    a.slaughter_date = el('slaughter_date').value;
+    a.approx_birds = toCount(el('approx_birds').value);
+    a.custom_labels = el('custom_labels').checked;
+    a.custom_label_notes = el('custom_label_notes').value.trim();
+    a.notes = el('notes').value.trim();
+
+    // Count fields. An unchecked multi-select contributes zero even if a
+    // number was left in the box before it was unchecked.
+    document.querySelectorAll('[data-count]').forEach(function (input) {
+      var key = input.getAttribute('data-count');
+      if (key.charAt(0) !== prefix) return; // other species -> neutral default
+      var toggle = document.querySelector('[data-toggle="' + key + '"]');
+      a[key] = (toggle && !toggle.checked) ? 0 : toCount(input.value);
+    });
+
+    // Organs: retail pack numbers only count in retail mode.
+    ORGAN_KEYS.forEach(function (key) {
+      if (key.charAt(0) !== prefix) return;
+      var checked = document.querySelector('input[name="' + key + '_packaging"]:checked');
+      var mode = checked && checked.value === 'retail' ? 'retail' : 'bulk';
+      a[key + '_packaging'] = mode;
+      if (mode !== 'retail') a[key + '_retail_packs'] = 0;
+    });
+
+    // Bone parts: ALL / BULK as strings, a number as an integer.
+    BONE_KEYS.forEach(function (key) {
+      if (key.charAt(0) !== prefix) return;
+      var raw = el(key).value.trim().toUpperCase();
+      if (raw === '') { a[key] = 'BULK'; return; }
+      a[key] = /^\d+$/.test(raw) ? parseInt(raw, 10) : raw;
+    });
+
+    // Turkey full-cut options (only meaningful for turkeys).
+    if (species === 'turkey') {
+      a.t_breast_pack = toCount(el('t_breast_pack').value) || 1;
+      a.t_bone = el('t_bone').value || 'bone_in';
+      a.t_skin = el('t_skin').value || 'skin_on';
+      a.t_wings_pack = toCount(el('t_wings_pack').value) || 2;
+      a.t_thighs_pack = toCount(el('t_thighs_pack').value) || 2;
+      a.t_legs_pack = toCount(el('t_legs_pack').value) || 2;
+    }
+    return a;
+  }
+
+  // ---------------------------------------------------------------- validate
+  function countLabel(input) {
+    var key = input.getAttribute('data-count');
+    var toggle = document.querySelector('[data-toggle="' + key + '"]');
+    if (toggle) return toggle.parentNode.textContent.trim();
+    return input.getAttribute('aria-label') || key;
+  }
+
+  function validate() {
+    var errors = [];
+    var warnings = [];
+    var a = buildAnswers();
+    var prefix = speciesState[0];
+
+    if (!a.farm_name) errors.push('Farm name is required.');
+    if (!a.contact_phone) errors.push('Contact phone is required.');
+    if (!a.slaughter_date) errors.push('Slaughter date is required.');
+
+    var approxRaw = el('approx_birds').value.trim();
+    if (approxRaw === '' || !/^\d+$/.test(approxRaw)) {
+      errors.push('Approx. birds must be a non-negative whole number.');
+    }
+
+    // All enabled count inputs in the active species, plus retail pack inputs.
+    document.querySelectorAll('[data-count]').forEach(function (input) {
+      var key = input.getAttribute('data-count');
+      if (key.charAt(0) !== prefix) return;
+      var toggle = document.querySelector('[data-toggle="' + key + '"]');
+      if (toggle && !toggle.checked) return;
+      var raw = input.value.trim();
+      if (raw !== '' && !/^\d+$/.test(raw)) {
+        errors.push(countLabel(input) + ' must be a non-negative whole number.');
+      }
+    });
+    ORGAN_KEYS.forEach(function (key) {
+      if (key.charAt(0) !== prefix) return;
+      var raw = el(key + '_retail_packs').value.trim();
+      if (raw !== '' && !/^\d+$/.test(raw)) {
+        errors.push(key.replace('_', ' ') + ' retail packs must be a non-negative whole number.');
+      }
+    });
+
+    BONE_KEYS.forEach(function (key) {
+      if (key.charAt(0) !== prefix) return;
+      var raw = el(key).value.trim().toUpperCase();
+      if (raw && !/^(ALL|BULK|\d+)$/.test(raw)) {
+        errors.push(key.replace('_', ' ') + ' must be ALL, BULK, or a whole number.');
+      }
+    });
+
+    // At least one bird must be accounted for in the visible species section.
+    var birdKeys = speciesState === 'broiler'
+      ? BROILER_PRIMARY.concat(BROILER_SERVICE)
+      : TURKEY_PRIMARY.concat(TURKEY_SERVICE);
+    if (!birdKeys.some(function (key) { return a[key] > 0; })) {
+      errors.push('Enter at least one bird count for the selected bird type.');
+    }
+
+    // Non-blocking: compare primary bird buckets with approx_birds.
+    var primary = speciesState === 'broiler' ? BROILER_PRIMARY : TURKEY_PRIMARY;
+    var sum = primary.reduce(function (total, key) { return total + (a[key] || 0); }, 0);
+    if (sum !== a.approx_birds) {
+      warnings.push('Primary cut birds add up to ' + sum + ' but approx. birds is ' +
+        a.approx_birds + '. Please double-check — this is only a warning.');
+    }
+    if (a.custom_labels && !a.custom_label_notes) {
+      warnings.push('Custom labels are on but no label notes were entered. Labels must be physically supplied to CPS.');
+    }
+
+    return { errors: errors, warnings: warnings, answers: a };
+  }
+
+  function renderWarnings(warnings) {
+    var box = el('warningBox');
+    if (!warnings.length) {
+      box.hidden = true;
+      box.textContent = '';
+      return;
+    }
+    box.hidden = false;
+    box.innerHTML = '<strong>Please check:</strong><ul>' + warnings.map(function (w) {
+      return '<li>' + escapeHtml(w) + '</li>';
+    }).join('') + '</ul>';
+  }
+
+  function renderErrors(errors) {
+    var box = el('errorSummary');
+    if (!errors.length) {
+      box.hidden = true;
+      box.textContent = '';
+      return;
+    }
+    box.hidden = false;
+    box.innerHTML = '<strong>Fix these before submitting:</strong><ul>' + errors.map(function (e) {
+      return '<li>' + escapeHtml(e) + '</li>';
+    }).join('') + '</ul>';
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  // Live, non-blocking bucket check while typing.
+  function updateBucketWarning() {
+    var a = buildAnswers();
+    var primary = speciesState === 'broiler' ? BROILER_PRIMARY : TURKEY_PRIMARY;
+    var sum = primary.reduce(function (total, key) { return total + (a[key] || 0); }, 0);
+    if (a.approx_birds > 0 && sum !== a.approx_birds) {
+      renderWarnings(['Primary cut birds add up to ' + sum + ' but approx. birds is ' +
+        a.approx_birds + '. Please double-check — this is only a warning.']);
+    } else {
+      renderWarnings([]);
+    }
+  }
+
+  // --------------------------------------------------------------- form state
+  function setSpecies(species) {
+    speciesState = species === 'turkey' ? 'turkey' : 'broiler';
+    document.querySelectorAll('.seg-btn').forEach(function (btn) {
+      var active = btn.getAttribute('data-species') === speciesState;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    el('broilerSection').hidden = speciesState !== 'broiler';
+    el('turkeySection').hidden = speciesState !== 'turkey';
+    updateBucketWarning();
+  }
+
+  function updateRowVisual(toggle) {
+    var row = toggle.closest('.choice-row');
+    if (row) row.classList.toggle('is-off', !toggle.checked);
+  }
+
+  function toggleOrganPackaging(prefix) {
+    var checked = document.querySelector('input[name="' + prefix + '_packaging"]:checked');
+    var isRetail = !!(checked && checked.value === 'retail');
+    var wrap = el(prefix + '_retail_wrap');
+    if (wrap) wrap.hidden = !isRetail;
+  }
+
+  function setSelect(id, value) {
+    var node = el(id);
+    if (node) node.value = String(value);
+  }
+
+  // Load a full answers object into the form (used for drafts and edits).
+  function fillForm(a) {
+    a = a || {};
+    el('farm_name').value = a.farm_name || '';
+    el('contact_phone').value = a.contact_phone || '';
+    el('slaughter_date').value = a.slaughter_date || '';
+    el('approx_birds').value = a.approx_birds > 0 ? String(a.approx_birds) : '';
+    el('custom_labels').checked = !!a.custom_labels;
+    el('customLabelNotesWrap').hidden = !a.custom_labels;
+    el('custom_label_notes').value = a.custom_label_notes || '';
+    el('notes').value = a.notes || '';
+    el('editReason').value = '';
+
+    document.querySelectorAll('[data-count]').forEach(function (input) {
+      var key = input.getAttribute('data-count');
+      var n = Math.max(0, Number(a[key]) || 0);
+      input.value = n > 0 ? String(n) : '';
+      var toggle = document.querySelector('[data-toggle="' + key + '"]');
+      if (toggle) {
+        toggle.checked = n > 0;
+        updateRowVisual(toggle);
+      }
+    });
+
+    ORGAN_KEYS.forEach(function (key) {
+      var mode = a[key + '_packaging'] === 'retail' ? 'retail' : 'bulk';
+      var radio = document.querySelector('input[name="' + key + '_packaging"][value="' + mode + '"]');
+      if (radio) radio.checked = true;
+      toggleOrganPackaging(key);
+      el(key + '_retail_packs').value = a[key + '_retail_packs'] > 0
+        ? String(a[key + '_retail_packs']) : '';
+    });
+
+    BONE_KEYS.forEach(function (key) {
+      el(key).value = a[key] == null ? '' : String(a[key]).toUpperCase();
+    });
+
+    setSelect('t_breast_pack', a.t_breast_pack === 2 ? 2 : 1);
+    setSelect('t_bone', a.t_bone === 'boneless' ? 'boneless' : 'bone_in');
+    setSelect('t_skin', a.t_skin === 'skinless' ? 'skinless' : 'skin_on');
+    setSelect('t_wings_pack', Number(a.t_wings_pack) === 4 ? 4 : 2);
+    setSelect('t_thighs_pack', Number(a.t_thighs_pack) === 4 ? 4 : 2);
+    setSelect('t_legs_pack', Number(a.t_legs_pack) === 4 ? 4 : 2);
+
+    setSpecies(a.species === 'turkey' ? 'turkey' : 'broiler');
+  }
+
+  function clearForm() {
+    form.reset();
+    editingIndex = -1;
+    editingLocalId = null;
+    el('editBanner').hidden = true;
+    el('editReason').value = '';
+    el('formHeading').textContent = 'New cut sheet';
+    el('submitBtn').textContent = 'Submit cut sheet';
+    el('cancelEditBtn').hidden = true;
+    document.querySelectorAll('[data-toggle]').forEach(updateRowVisual);
+    ORGAN_KEYS.forEach(toggleOrganPackaging);
+    el('customLabelNotesWrap').hidden = true;
+    renderErrors([]);
+    renderWarnings([]);
+    setSpecies('broiler');
+  }
+
+  // A draft is only kept for NEW sheets, never while editing a saved record.
+  function saveDraft() {
+    if (editingLocalId) return;
+    save(STORE_DRAFT, { answers: buildAnswers(), saved_at: now() });
+  }
+
+  function clearDraft() {
+    try { window.localStorage.removeItem(STORE_DRAFT); } catch (e) { /* ignore */ }
+  }
+
+  function restoreDraft() {
+    var draft = load(STORE_DRAFT, null);
+    if (draft && draft.answers) fillForm(draft.answers);
+  }
+
+  // -------------------------------------------------------------- REST calls
+  function baseUrl() {
+    return String(config().SUPABASE_URL || '').replace(/\/+$/, '');
+  }
+
+  // Both client POSTs are plain inserts with these three headers only.
+  // NO `Prefer` header: anon has no SELECT privilege, so RETURNING fails.
+  // NO `resolution=merge-duplicates`: upserts need SELECT/UPDATE grants that
+  // anon must not have; the unique (farm, date, species) constraint rejects
+  // duplicate submissions instead.
+  function authHeaders() {
+    var key = config().SUPABASE_ANON_KEY;
+    return {
+      'apikey': key,
+      'Authorization': 'Bearer ' + key,
+      'Content-Type': 'application/json'
+    };
+  }
+
+  // POST {URL}/rest/v1/cutsheet_submissions — exact body from CONTRACT.md.
+  // The id and all header columns are sent explicitly by the client.
+  async function createSubmission(id, answers) {
+    var response = await fetch(baseUrl() + '/rest/v1/cutsheet_submissions', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify([{
+        id: id,
+        farm_name: answers.farm_name,
+        contact_phone: answers.contact_phone,
+        slaughter_date: answers.slaughter_date,
+        species: answers.species,
+        approx_birds: answers.approx_birds,
+        custom_labels: answers.custom_labels,
+        custom_label_notes: answers.custom_label_notes,
+        notes: answers.notes,
+        answers: answers
+      }])
+    });
+    if (!response.ok) {
+      var detail = await response.text().catch(function () { return ''; });
+      var err = new Error('Submission failed (' + response.status + ') ' + detail.slice(0, 200));
+      // A duplicate farm/date/species is rejected by the DB unique constraint.
+      // Mark it so the queue can stop retrying a request that can never work.
+      if (response.status === 409 || /23505/.test(detail)) err.duplicate = true;
+      throw err;
+    }
+  }
+
+  // POST {URL}/rest/v1/cutsheet_edit_requests — a proposal, never an overwrite.
+  // The edit request also needs its own client-generated UUID as `id`.
+  async function sendEditRequest(id, submissionId, proposedAnswers, notes) {
+    var response = await fetch(baseUrl() + '/rest/v1/cutsheet_edit_requests', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify([{
+        id: id,
+        submission_id: submissionId,
+        proposed_answers: proposedAnswers,
+        notes: notes || ''
+      }])
+    });
+    if (!response.ok) {
+      var detail = await response.text().catch(function () { return ''; });
+      throw new Error('Edit request failed (' + response.status + ') ' + detail.slice(0, 200));
+    }
+  }
+
+  // --------------------------------------------------------------- queue sync
+  function updateSyncBar() {
+    var queued = loadQueue().length;
+    var online = navigator.onLine !== false;
+    el('syncText').textContent = !online
+      ? 'Offline — ' + queued + ' item(s) saved on this device'
+      : (queued ? queued + ' item(s) waiting to sync' : 'All changes synced');
+  }
+
+  function enqueue(op) {
+    var queue = loadQueue();
+    op.op_id = op.op_id || uuidv4();
+    // Stable UUID used as the inserted row's `id`. Generated once so retries
+    // reuse the same id (for edits, this is the edit request's own UUID).
+    op.request_id = op.request_id || uuidv4();
+    op.created_at = op.created_at || now();
+    op.attempts = 0;
+    queue.push(op);
+    saveQueue(queue);
+    updateSyncBar();
+  }
+
+  function findRecord(localId) {
+    return loadRecords().filter(function (r) { return r.local_id === localId; })[0] || null;
+  }
+
+  function patchRecord(localId, changes) {
+    var records = loadRecords();
+    records.forEach(function (r) {
+      if (r.local_id === localId) {
+        Object.keys(changes).forEach(function (key) { r[key] = changes[key]; });
+        r.updated_at = now();
+      }
+    });
+    saveRecords(records);
+  }
+
+  // Process the queue in order. Stop at the first failure and try the rest on
+  // the next tick (online event, timer, or Sync now button).
+  async function flushQueue() {
+    if (flushing) return;
+    if (!navigator.onLine || !configReady()) { updateSyncBar(); return; }
+    var queue = loadQueue();
+    if (!queue.length) { updateSyncBar(); return; }
+
+    flushing = true;
+    var remaining = [];
+    for (var i = 0; i < queue.length; i++) {
+      var op = queue[i];
+      var record = findRecord(op.record_local_id);
+      if (!record) continue; // stale operation, drop it
+      try {
+        if (op.type === 'create') {
+          // The client-generated UUID is both the local id and the server id.
+          await createSubmission(op.request_id, op.answers);
+          patchRecord(op.record_local_id, {
+            submission_id: op.request_id,
+            sync_status: 'synced'
+          });
+        } else if (op.type === 'edit') {
+          await sendEditRequest(op.request_id, op.submission_id, op.answers, op.notes);
+          patchRecord(op.record_local_id, {
+            edit_status: 'pending',
+            edit_request_id: op.request_id,
+            proposed_answers: op.answers,
+            edit_notes: op.notes || ''
+          });
+        }
+      } catch (err) {
+        // Duplicate sheets are a permanent rejection, not a transient failure:
+        // drop the operation and flag the record instead of retrying forever.
+        if (err && err.duplicate && op.type === 'create') {
+          patchRecord(op.record_local_id, {
+            sync_status: 'duplicate',
+            last_error: String((err && err.message) || err)
+          });
+          showStatus('A cut sheet for that farm, date and species is already on file — this duplicate was not submitted.', 'warn');
+          continue;
+        }
+        op.attempts = (op.attempts || 0) + 1;
+        op.last_error = String((err && err.message) || err);
+        remaining.push(op);
+        // Keep everything after the failed operation for the next attempt.
+        remaining = remaining.concat(queue.slice(i + 1));
+        break;
+      }
+    }
+    saveQueue(remaining);
+    flushing = false;
+    updateSyncBar();
+    renderRecent();
+  }
+
+  // ------------------------------------------------------------ recent list
+  function renderRecent() {
+    var records = loadRecords();
+    var list = el('recentList');
+    if (!records.length) {
+      list.innerHTML = '<p class="empty">No cut sheets yet. Submit one above and it will appear here.</p>';
+      return;
+    }
+    list.innerHTML = records.map(function (rec, index) {
+      var a = rec.answers || {};
+      var badges = [];
+      if (rec.sync_status === 'duplicate') {
+        badges.push('<span class="badge badge-wait">Duplicate — not submitted</span>');
+      } else if (rec.sync_status !== 'synced') {
+        badges.push('<span class="badge badge-wait">Not submitted yet — queued</span>');
+      }
+      if (rec.edit_status === 'pending') {
+        badges.push('<span class="badge badge-pending">' + escapeHtml(EDIT_SENT_MESSAGE) + '</span>');
+      }
+      return '' +
+        '<article class="recent-item">' +
+          '<div>' +
+            '<div class="recent-name">' + escapeHtml(a.farm_name || 'Unnamed farm') + '</div>' +
+            '<div class="recent-meta">' +
+              escapeHtml(a.slaughter_date || 'no date') + ' · ' +
+              (a.species === 'turkey' ? 'Turkey' : 'Broiler') + ' · ' +
+              escapeHtml(a.approx_birds || 0) + ' birds' +
+            '</div>' +
+            (badges.length ? '<div class="recent-badges">' + badges.join('') + '</div>' : '') +
+          '</div>' +
+          '<button type="button" class="btn btn-sm" data-action="edit" data-index="' + index + '">Edit</button>' +
+        '</article>';
+    }).join('');
+  }
+
+  function startEdit(index) {
+    var rec = loadRecords()[index];
+    if (!rec) return;
+    editingIndex = index;
+    editingLocalId = rec.local_id;
+    var source = rec.proposed_answers || rec.answers || {};
+    fillForm(source);
+    el('editBanner').hidden = false;
+    el('editBannerText').textContent =
+      (rec.answers && rec.answers.farm_name ? rec.answers.farm_name : 'Unnamed farm') +
+      ' · ' + ((rec.answers && rec.answers.slaughter_date) || 'no date');
+    el('editReason').value = rec.edit_notes || '';
+    el('formHeading').textContent = 'Edit cut sheet';
+    el('submitBtn').textContent = 'Send edit request';
+    el('cancelEditBtn').hidden = false;
+    hideStatus();
+    renderErrors([]);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // --------------------------------------------------------------- submit
+  function submitForm() {
+    var result = validate();
+    renderWarnings(result.warnings);
+    renderErrors(result.errors);
+    if (result.errors.length) return;
+
+    if (editingLocalId) {
+      var record = loadRecords()[editingIndex];
+      if (!record) { clearForm(); return; }
+      var reason = el('editReason').value.trim();
+
+      if (record.submission_id) {
+        // The original exists on the server: send a proposal, never an update.
+        enqueue({
+          type: 'edit',
+          record_local_id: record.local_id,
+          submission_id: record.submission_id,
+          answers: result.answers,
+          notes: reason
+        });
+        patchRecord(record.local_id, {
+          edit_status: 'pending',
+          proposed_answers: result.answers,
+          edit_notes: reason
+        });
+        showStatus(EDIT_SENT_MESSAGE + (navigator.onLine === false
+          ? ' It will be sent when you are back online.' : ''), 'success');
+      } else {
+        // Not on the server yet: fix (or recreate) the queued create locally.
+        patchRecord(record.local_id, { answers: result.answers, sync_status: 'queued' });
+        var queue = loadQueue();
+        var found = false;
+        queue.forEach(function (op) {
+          if (op.record_local_id === record.local_id && op.type === 'create') {
+            op.answers = result.answers;
+            found = true;
+          }
+        });
+        if (!found) {
+          // e.g. a previous duplicate submission was dropped from the queue
+          queue.push({
+            op_id: uuidv4(),
+            request_id: record.local_id,
+            type: 'create',
+            record_local_id: record.local_id,
+            answers: result.answers,
+            created_at: now(),
+            attempts: 0
+          });
+        }
+        saveQueue(queue);
+        updateSyncBar();
+        showStatus('Cut sheet updated on this device. It will be submitted when online.', 'info');
+      }
+      clearForm();
+      clearDraft();
+      renderRecent();
+      updateSyncBar();
+      flushQueue();
+      return;
+    }
+
+    // New submission: always store locally first, then queue the POST.
+    var rec = {
+      local_id: uuidv4(),
+      submission_id: null,
+      species: result.answers.species,
+      answers: result.answers,
+      created_at: now(),
+      updated_at: now(),
+      sync_status: 'queued',
+      edit_status: 'none',
+      proposed_answers: null,
+      edit_notes: ''
+    };
+    var records = loadRecords();
+    records.unshift(rec);
+    saveRecords(records);
+
+    enqueue({
+      type: 'create',
+      record_local_id: rec.local_id,
+      request_id: rec.local_id, // client-generated UUID v4 is the submission id
+      answers: result.answers
+    });
+
+    showStatus(navigator.onLine === false
+      ? 'Cut sheet saved on this device. It will be submitted when you are back online.'
+      : 'Cut sheet saved. Submitting now…', 'info');
+    clearForm();
+    clearDraft();
+    renderRecent();
+    updateSyncBar();
+    flushQueue();
+  }
+
+  // ------------------------------------------------------------------ events
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    submitForm();
+  });
+
+  form.addEventListener('input', onFormChange);
+  form.addEventListener('change', onFormChange);
+
+  function onFormChange(event) {
+    var target = event.target;
+
+    if (target.hasAttribute && target.hasAttribute('data-toggle')) {
+      var key = target.getAttribute('data-toggle');
+      var input = document.querySelector('[data-count="' + key + '"]');
+      if (input && !target.checked) input.value = '';
+      updateRowVisual(target);
+    } else if (target.hasAttribute && target.hasAttribute('data-count')) {
+      // Typing a number auto-selects the row; clearing unselects it.
+      var key2 = target.getAttribute('data-count');
+      var toggle = document.querySelector('[data-toggle="' + key2 + '"]');
+      if (toggle && toggle.checked !== (toCount(target.value) > 0)) {
+        toggle.checked = toCount(target.value) > 0;
+        updateRowVisual(toggle);
+      }
+    } else if (target.name && /_packaging$/.test(target.name)) {
+      toggleOrganPackaging(target.name.replace(/_packaging$/, ''));
+    } else if (target.id === 'custom_labels') {
+      el('customLabelNotesWrap').hidden = !target.checked;
+    }
+
+    updateBucketWarning();
+    saveDraft();
+  }
+
+  document.querySelectorAll('.seg-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setSpecies(btn.getAttribute('data-species'));
+      saveDraft();
+    });
+  });
+
+  el('cancelEditBtn').addEventListener('click', function () {
+    clearForm();
+    clearDraft();
+    hideStatus();
+  });
+
+  el('syncNowBtn').addEventListener('click', async function () {
+    if (!configReady()) {
+      showStatus('Configuration missing — see config.example.js and README.md.', 'error');
+      return;
+    }
+    if (!navigator.onLine) {
+      showStatus('Still offline. Your sheets are saved on this device.', 'info');
+      return;
+    }
+    var before = loadQueue().length;
+    await flushQueue();
+    showStatus(before === 0
+      ? 'Nothing to sync — everything is up to date.'
+      : (loadQueue().length ? 'Sync failed. Will retry automatically.' : 'Sync complete.'),
+      loadQueue().length ? 'error' : 'success');
+  });
+
+  el('recentList').addEventListener('click', function (event) {
+    var btn = event.target.closest('button[data-action="edit"]');
+    if (btn) startEdit(Number(btn.getAttribute('data-index')));
+  });
+
+  window.addEventListener('online', function () { updateSyncBar(); flushQueue(); });
+  window.addEventListener('offline', updateSyncBar);
+  setInterval(function () { flushQueue(); }, RETRY_MS);
+
+  // --------------------------------------------------------------- start-up
+  function init() {
+    if (!configReady()) {
+      el('configWarning').hidden = false;
+      el('configWarning').textContent =
+        'Configuration missing: copy config.example.js to config.js and add your Supabase URL and anon key. ' +
+        'You can still fill out sheets — they will be saved here and sent once configured.';
+    }
+    clearForm();
+    restoreDraft();
+    renderRecent();
+    updateSyncBar();
+    flushQueue();
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function (err) {
+          console.warn('Service worker registration failed:', err);
+        });
+      });
+    }
+  }
+
+  init();
+})();

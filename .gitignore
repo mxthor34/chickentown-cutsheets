@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.env
+.env.*
+web/config.js
+staff/config.js
+.DS_Store
+*.log

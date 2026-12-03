@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123d2b">
+  <meta name="description" content="Staff dashboard for reviewing Chickentown cut sheets and pending client edits.">
+  <title>Chickentown Cutsheets — Staff</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <!--
+    Sign-in screen. The manager uses a Supabase Auth account (email + password).
+    The access token is kept in sessionStorage only (never localStorage, never a cookie).
+  -->
+  <section id="login-screen" class="screen login-screen">
+    <div class="login-card">
+      <div class="brand-mark" aria-hidden="true">CT</div>
+      <h1>Chickentown Cutsheets</h1>
+      <p class="muted">Staff dashboard — sign in with your manager account.</p>
+
+      <div id="config-warning" class="notice notice-warn hidden" role="alert">
+        Configuration is missing. Deploy <code>staff/config.js</code> with
+        <code>window.RBF_CUTSHEET_CONFIG</code> (see <code>config.example.js</code> and README).
+      </div>
+
+      <form id="login-form" autocomplete="on">
+        <label for="login-email">Email</label>
+        <input id="login-email" name="email" type="email" autocomplete="username" required placeholder="manager@example.com">
+
+        <label for="login-password">Password / manager code</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" required placeholder="••••••••">
+
+        <p id="login-error" class="notice notice-error hidden" role="alert"></p>
+
+        <button type="submit" class="btn btn-primary btn-block" id="login-submit">Sign in</button>
+      </form>
+      <p class="fine-print">The anon key in the config is public by design. Access is enforced by Supabase Row Level Security.</p>
+    </div>
+  </section>
+
+  <!-- Authenticated application shell -->
+  <section id="app-screen" class="screen hidden">
+    <header class="app-header">
+      <div class="app-title">
+        <span class="brand-mark small" aria-hidden="true">CT</span>
+        <div>
+          <h1>Chickentown Cutsheets</h1>
+          <p class="muted">Staff dashboard</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="signed-in-as" class="signed-in"></span>
+        <button type="button" id="sign-out" class="btn btn-ghost">Sign out</button>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="Views">
+      <button type="button" class="tab active" id="tab-list" data-view="list" aria-current="page">Submissions</button>
+      <button type="button" class="tab" id="tab-edits" data-view="edits">Pending edits <span id="edit-badge" class="badge hidden">0</span></button>
+      <button type="button" class="tab hidden" id="tab-detail" data-view="detail">Cut sheet detail</button>
+    </nav>
+
+    <main class="app-main">
+      <!-- LIST VIEW -->
+      <section id="view-list" class="view" aria-labelledby="list-heading">
+        <div class="view-heading">
+          <div>
+            <h2 id="list-heading">Submissions</h2>
+            <p id="filter-summary" class="muted">Loading…</p>
+          </div>
+          <button type="button" id="refresh-list" class="btn btn-secondary">Refresh</button>
+        </div>
+
+        <div class="filters" role="group" aria-label="Filters">
+          <div class="field">
+            <label for="filter-period">Slaughter date</label>
+            <select id="filter-period">
+              <option value="week" selected>Current week (Mon–Sun)</option>
+              <option value="all">All dates</option>
+              <option value="custom">Custom range…</option>
+            </select>
+          </div>
+          <div id="custom-range" class="field hidden">
+            <label for="filter-date-from">From</label>
+            <input id="filter-date-from" type="date">
+            <label for="filter-date-to">To</label>
+            <input id="filter-date-to" type="date">
+          </div>
+          <div class="field">
+            <label for="filter-species">Species</label>
+            <select id="filter-species">
+              <option value="">All species</option>
+              <option value="broiler">Broiler</option>
+              <option value="turkey">Turkey</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-farm-select">Farm</label>
+            <select id="filter-farm-select">
+              <option value="">All farms</option>
+            </select>
+          </div>
+          <div class="field grow">
+            <label for="filter-farm">Search farm name</label>
+            <input id="filter-farm" type="search" placeholder="Type to narrow farms…">
+          </div>
+        </div>
+
+        <!--
+          Farm chips are rebuilt from the distinct farm_name values present in the
+          loaded submissions, so multiple farms in one week are easy to switch between.
+          The chips and the farm dropdown above always stay in sync.
+        -->
+        <div class="farm-bar">
+          <span class="farm-bar-label">Viewing:</span>
+          <div id="farm-chips" class="farm-chips" role="group" aria-label="Filter by farm">
+            <button type="button" class="chip active" data-farm="" aria-pressed="true">All farms</button>
+          </div>
+          <span id="farm-active-label" class="farm-active-label">All farms</span>
+        </div>
+
+        <div id="list-error" class="notice notice-error hidden" role="alert"></div>
+        <div class="table-wrap">
+          <table class="data-table" id="submissions-table">
+            <thead>
+              <tr>
+                <th>Farm</th>
+                <th>Slaughter date</th>
+                <th>Species</th>
+                <th class="num">Approx birds</th>
+                <th>Status</th>
+                <th>Edit pending</th>
+                <th><span class="sr-only">Open</span></th>
+              </tr>
+            </thead>
+            <tbody id="submissions-body"></tbody>
+          </table>
+        </div>
+        <p id="list-empty" class="empty hidden">No submissions match these filters.</p>
+      </section>
+
+      <!-- DETAIL VIEW -->
+      <section id="view-detail" class="view hidden" aria-labelledby="detail-heading">
+        <div class="view-heading">
+          <button type="button" id="detail-back" class="btn btn-secondary">← Back to submissions</button>
+          <h2 id="detail-heading" class="sr-only">Cut sheet detail</h2>
+        </div>
+        <div id="detail-body"></div>
+      </section>
+
+      <!-- PENDING EDITS VIEW -->
+      <section id="view-edits" class="view hidden" aria-labelledby="edits-heading">
+        <div class="view-heading">
+          <div>
+            <h2 id="edits-heading">Pending edit requests</h2>
+            <p class="muted">Compare proposed answers with the original cut sheet, then approve or reject.</p>
+          </div>
+          <button type="button" id="refresh-edits" class="btn btn-secondary">Refresh</button>
+        </div>
+        <div id="edits-error" class="notice notice-error hidden" role="alert"></div>
+        <div id="edits-body"></div>
+      </section>
+    </main>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!--
+    Config is injected at deploy time into staff/config.js as:
+    window.RBF_CUTSHEET_CONFIG = { SUPABASE_URL: '', SUPABASE_ANON_KEY: '' };
+    The example is loaded first so a missing config.js fails with a clear message.
+  -->
+  <script src="./config.example.js"></script>
+  <script src="./config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

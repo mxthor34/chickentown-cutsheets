@@ -1,0 +1,49 @@
+# Chickentown Cut Sheets
+
+Client-facing cut-sheet form and staff dashboard for Chickentown Poultry Services.
+Completely separate from the RBF production pipeline and the existing CPS
+financial dashboard.
+
+## Architecture
+
+```
+Client phone (shared PWA link, self-entered farm name/phone)
+   → Supabase: cutsheet_submissions + cutsheet_edit_requests + cutsheet_audit
+   → Staff dashboard (GitHub Pages, reads Supabase directly)
+```
+
+There is no local bridge and no CSV archive. Supabase is the data store; git is
+the version control/backup.
+
+- `web/` — client cut-sheet PWA (broiler/turkey switch, multi-select options)
+- `staff/` — staff dashboard (bird-flow view, farm/date/species filters,
+  pending-edit approvals behind a manager login)
+- `supabase/migrations/` — tables, RLS policies, audit trigger, approve/reject RPCs
+- `tests/` — contract and logic checks
+- `.github/workflows/deploy-pages.yml` — deploys both apps from the repo root
+
+Both apps are served from the same GitHub Pages site:
+`/cut-sheet/` for clients, `/staff/` for staff.
+
+## Behavior
+
+- One cut sheet per farm + slaughter date + species.
+- Clients may submit an edit request, but it does not change the original;
+  a manager approves or rejects it in the staff dashboard.
+- Every submission and decision is logged server-side in `cutsheet_audit`.
+- Clients cannot read any cut sheets (RLS insert-only). Staff read access and
+  approve/reject rights require a Supabase Auth manager account.
+
+## Status
+
+- [x] Repo scaffold and shared field contract
+- [x] Supabase schema + RLS + audit/approval RPCs
+- [x] Client PWA
+- [x] Staff dashboard (bird flow, per-farm toggle, edit approvals)
+- [x] Tests
+- [ ] Supabase migration applied + manager account created
+- [ ] GitHub Pages deployed
+- [ ] Pilot with a real cut sheet
+
+See `CONTRACT.md` for exact field names and REST endpoints, and `SETUP.md`
+for deployment steps.

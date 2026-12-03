@@ -1,0 +1,120 @@
+# Chickentown cut-sheet contract
+
+Shared contract for the client PWA (`web/`), the staff dashboard (`staff/`), the
+Supabase schema, and tests. All submissions store their answers in one JSONB
+column called `answers`. Unknown/missing keys are treated as `0` / `false` /
+`'bulk'` as appropriate.
+
+## Common keys (both species)
+
+| Key | Type | Meaning |
+|---|---|---|
+| `farm_name` | string | Self-entered farm name |
+| `contact_phone` | string | Farm contact phone |
+| `slaughter_date` | `YYYY-MM-DD` | One cut sheet per farm + date + species |
+| `species` | `broiler` \| `turkey` | Selector on the form |
+| `approx_birds` | integer | Expected bird count |
+| `custom_labels` | boolean | Client toggles this; labels must be physically supplied |
+| `custom_label_notes` | string | Label text/instructions supplied by client |
+| `notes` | string | Optional free notes |
+
+## Broiler keys (`b_` prefix)
+
+All counts are integers (number of birds unless stated). Multiple cut styles may
+be selected at once, each with its own bird count.
+
+| Key | Meaning |
+|---|---|
+| `b_cut_whole` | Whole birds (leave whole) |
+| `b_cut_half` | Half birds |
+| `b_cut_spatch` | Spatch-cocked birds |
+| `b_cut_quarter` | Quarter cut birds |
+| `b_cut_full` | Full cut birds |
+| `b_deboned_thighs` | Birds whose thighs are deboned |
+| `b_deboned_drumsticks` | Birds whose drumsticks are deboned |
+| `b_ground_plain` | Birds going to plain ground chicken |
+| `b_sausage_hot_italian` | Birds going to Hot Italian sausage |
+| `b_sausage_sweet_italian` | Birds going to Sweet Italian sausage |
+| `b_sausage_breakfast` | Birds going to Breakfast sausage |
+| `b_sausage_chorizo` | Birds going to Chorizo |
+| `b_livers_packaging` | `retail` (\$1/1-lb pack) or `bulk` (no charge, 10 lb+ bag) |
+| `b_livers_retail_packs` | Retail 1-lb packs, only when packaging = `retail` |
+| `b_hearts_packaging` | `retail` (\$2/1-lb pack) or `bulk` |
+| `b_hearts_retail_packs` | Retail 1-lb packs |
+| `b_feet` | `ALL`, `BULK` (blank on paper), or integer pack count |
+| `b_neck` | `ALL`, `BULK`, or integer pack count |
+| `b_stock_bag` | `ALL`, `BULK`, or integer pack count |
+
+## Turkey keys (`t_` prefix)
+
+| Key | Meaning |
+|---|---|
+| `t_whole_turkeys` | Whole turkeys |
+| `t_full_cut` | Full-cut turkeys |
+| `t_breast_pack` | `1` or `2` packs per bird |
+| `t_bone` | `bone_in` or `boneless` |
+| `t_skin` | `skin_on` or `skinless` |
+| `t_wings_pack` | `2` or `4` packs per bird |
+| `t_thighs_pack` | `2` or `4` packs per bird |
+| `t_legs_pack` | `2` or `4` packs per bird |
+| `t_deboned_thighs`, `t_deboned_drumsticks` | Birds receiving deboning service |
+| `t_ground_plain` | Birds going to ground turkey |
+| `t_sausage_hot_italian`, `t_sausage_sweet_italian`, `t_sausage_breakfast`, `t_sausage_chorizo` | Birds per sausage flavor |
+| `t_livers_packaging`, `t_hearts_packaging` | `retail` or `bulk` |
+| `t_livers_retail_packs`, `t_hearts_retail_packs` | Retail pack counts |
+| `t_feet`, `t_neck`, `t_giblets` | `ALL`, `BULK`, or integer pack count |
+
+## Multi-farm production week
+
+Multiple farms may submit cut sheets for the same production week. The staff
+dashboard must build a farm selector from the distinct `farm_name` values in
+the loaded submissions (with an "All farms" option) so staff can toggle
+between each farm's cut sheets while keeping the date/species filters.
+
+## Bird flow the staff view must make obvious
+
+**Broiler primary buckets** (sum should be compared with `approx_birds`):
+
+`whole + half + spatch + quarter + full + ground_plain + all four sausage flavors`
+
+Deboned thighs/drumsticks counts are *services* applied to birds and may
+overlap the primary buckets — show them separately and label them as services,
+not as additional birds.
+
+Expected parts per bird:
+- Quarter cut: 2 leg-quarter packs, 2 split-breast packs, 1 whole-wings (6 pk), bulk back boxes (30 lb)
+- Full cut: 1 lb boneless breasts, 1 lb tenders, 4-pk bone-in thighs, 4-pk drumsticks, 12-pk split wings / 6-pk whole wings, bulk back boxes (30 lb)
+- Whole / Half / Spatch: as labelled, no further breakdown
+
+**Turkey full cut:** show the selected breast-pack count, bone-in/boneless,
+skin-on/skinless, and wings/thighs/legs pack sizes, multiplied by `t_full_cut`
+so staff know how many packs to expect.
+
+Organs: `bulk` means no-charge 10 lb+ bag; `retail` means 1-lb retail packs.
+Bone parts: `ALL` = pack each individually, `BULK` (blank on paper) = remaining
+bones go to no-charge bulk boxes, number = specific pack count.
+
+## REST contract
+
+- Client creates: plain `POST {URL}/rest/v1/cutsheet_submissions` with headers
+  `apikey`, `Authorization: Bearer <anon key>`, `Content-Type: application/json`
+  and **no `Prefer` header** (anon has no SELECT privilege, so `return=representation`
+  fails). The client generates the UUID itself and sends one object:
+  `{"id": "<uuid v4>", "farm_name", "contact_phone", "slaughter_date",
+  "species", "approx_birds", "custom_labels", "custom_label_notes", "notes",
+  "answers": {...}}`. It keeps that id locally for later edits.
+- Client requests an edit: plain POST to `/rest/v1/cutsheet_edit_requests` with
+  `{"id": "<new uuid v4>", "submission_id": "<original id>",
+  "proposed_answers": {...}, "notes": "..."}` and the same headers.
+  No `Prefer` header, no `resolution=merge-duplicates` — a plain insert lets
+  the one-per-farm/date/species unique constraint reject duplicate submissions.
+- Staff sign-in: `POST {URL}/auth/v1/token?grant_type=password` with
+  `{"email": "...", "password": "<manager code>"}` and the anon `apikey` header.
+- Staff reads with the returned `access_token` as `Authorization: Bearer`.
+- Approve: `POST {URL}/rest/v1/rpc/approve_cutsheet_edit` with
+  `{"p_request_id": "<uuid>"}`.
+- Reject: `POST {URL}/rest/v1/rpc/reject_cutsheet_edit` with
+  `{"p_request_id": "<uuid>", "p_reason": "..."}`.
+
+Config is injected at deploy time into `web/config.js` and `staff/config.js`
+as `window.RBF_CUTSHEET_CONFIG = { SUPABASE_URL: '', SUPABASE_ANON_KEY: '' }`.

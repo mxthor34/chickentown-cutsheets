@@ -1,0 +1,166 @@
+-- Chickentown cut-sheet pipeline. Run in the Supabase SQL editor.
+create extension if not exists pgcrypto;
+
+create table if not exists public.cutsheet_submissions (
+  id                uuid primary key default gen_random_uuid(),
+  farm_name         text not null,
+  contact_phone     text not null,
+  slaughter_date    date not null,
+  species           text not null check (species in ('broiler', 'turkey')),
+  approx_birds      integer not null check (approx_birds >= 0),
+  custom_labels     boolean not null default false,
+  custom_label_notes text not null default '',
+  notes             text not null default '',
+  answers           jsonb not null default '{}'::jsonb,
+  status            text not null default 'submitted'
+                      check (status in ('submitted', 'edit_pending', 'approved')),
+  submitted_at      timestamptz not null default now(),
+  updated_at        timestamptz not null default now(),
+  constraint cutsheet_one_per_farm_date_species unique (farm_name, slaughter_date, species)
+);
+
+create index if not exists cutsheet_submissions_date_idx
+  on public.cutsheet_submissions (slaughter_date desc);
+create index if not exists cutsheet_submissions_updated_idx
+  on public.cutsheet_submissions (updated_at);
+
+create table if not exists public.cutsheet_edit_requests (
+  id                uuid primary key default gen_random_uuid(),
+  submission_id     uuid not null references public.cutsheet_submissions(id) on delete cascade,
+  proposed_answers  jsonb not null,
+  notes             text not null default '',
+  status            text not null default 'pending'
+                      check (status in ('pending', 'approved', 'rejected')),
+  requested_at      timestamptz not null default now(),
+  decided_at        timestamptz,
+  decided_by        text,
+  decision_notes    text
+);
+
+create index if not exists cutsheet_edit_requests_status_idx
+  on public.cutsheet_edit_requests (status);
+
+create table if not exists public.cutsheet_audit (
+  event_id   uuid primary key default gen_random_uuid(),
+  event_at   timestamptz not null default now(),
+  entity     text not null,
+  entity_id  uuid not null,
+  action     text not null,
+  actor      text,
+  old_values jsonb,
+  new_values jsonb
+);
+
+create index if not exists cutsheet_audit_event_at_idx
+  on public.cutsheet_audit (event_at);
+
+-- Append-only audit written server-side for every submission and decision.
+create or replace function public.log_cutsheet_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare v_entity_id uuid;
+begin
+  if tg_table_name = 'cutsheet_submissions' then
+    v_entity_id := new.id;
+  else
+    v_entity_id := new.submission_id;
+  end if;
+  insert into public.cutsheet_audit (entity, entity_id, action, actor, old_values, new_values)
+  values (
+    tg_table_name,
+    v_entity_id,
+    case tg_op when 'INSERT' then 'insert' else 'update' end,
+    coalesce(auth.email(), 'client'),
+    case when tg_op = 'INSERT' then null else to_jsonb(old) end,
+    to_jsonb(new)
+  );
+  return new;
+end;
+$$;
+
+drop trigger if exists cutsheet_submissions_audit on public.cutsheet_submissions;
+create trigger cutsheet_submissions_audit
+after insert or update on public.cutsheet_submissions
+for each row execute function public.log_cutsheet_change();
+
+drop trigger if exists cutsheet_edit_requests_audit on public.cutsheet_edit_requests;
+create trigger cutsheet_edit_requests_audit
+after insert or update on public.cutsheet_edit_requests
+for each row execute function public.log_cutsheet_change();
+
+-- Manager actions: apply or reject a pending edit atomically.
+create or replace function public.approve_cutsheet_edit(p_request_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare r public.cutsheet_edit_requests;
+begin
+  select * into r from public.cutsheet_edit_requests
+    where id = p_request_id and status = 'pending' for update;
+  if not found then
+    raise exception 'Edit request % is not pending', p_request_id;
+  end if;
+  update public.cutsheet_submissions
+    set answers = r.proposed_answers, status = 'approved', updated_at = now()
+    where id = r.submission_id;
+  update public.cutsheet_edit_requests
+    set status = 'approved', decided_at = now(), decided_by = auth.email()
+    where id = p_request_id;
+end;
+$$;
+
+create or replace function public.reject_cutsheet_edit(p_request_id uuid, p_reason text default '')
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.cutsheet_edit_requests
+    set status = 'rejected', decided_at = now(), decided_by = auth.email(),
+        decision_notes = coalesce(p_reason, '')
+    where id = p_request_id and status = 'pending';
+  if not found then
+    raise exception 'Edit request % is not pending', p_request_id;
+  end if;
+end;
+$$;
+
+-- Access: clients (anon) may submit and request edits but cannot read anything.
+-- Staff (authenticated manager account) may read and decide on edits.
+alter table public.cutsheet_submissions   enable row level security;
+alter table public.cutsheet_edit_requests enable row level security;
+alter table public.cutsheet_audit         enable row level security;
+
+grant usage on schema public to anon, authenticated;
+grant insert on public.cutsheet_submissions to anon;
+grant insert on public.cutsheet_edit_requests to anon;
+grant select on public.cutsheet_submissions, public.cutsheet_edit_requests,
+                public.cutsheet_audit to authenticated;
+grant execute on function public.approve_cutsheet_edit(uuid) to authenticated;
+grant execute on function public.reject_cutsheet_edit(uuid, text) to authenticated;
+
+drop policy if exists "client submit cutsheet" on public.cutsheet_submissions;
+create policy "client submit cutsheet" on public.cutsheet_submissions
+  for insert to anon with check (true);
+
+drop policy if exists "client request edit" on public.cutsheet_edit_requests;
+create policy "client request edit" on public.cutsheet_edit_requests
+  for insert to anon with check (true);
+
+drop policy if exists "staff read cutsheet" on public.cutsheet_submissions;
+create policy "staff read cutsheet" on public.cutsheet_submissions
+  for select to authenticated using (true);
+
+drop policy if exists "staff read edit requests" on public.cutsheet_edit_requests;
+create policy "staff read edit requests" on public.cutsheet_edit_requests
+  for select to authenticated using (true);
+
+drop policy if exists "staff read cutsheet audit" on public.cutsheet_audit;
+create policy "staff read cutsheet audit" on public.cutsheet_audit
+  for select to authenticated using (true);
