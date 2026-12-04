@@ -162,14 +162,15 @@
     return [el('dt', { text: label }), el('dd', { text: value == null ? '—' : String(value) })];
   }
 
-  function card(title, subtitle, children) {
+  function card(title, subtitle) {
+    // Variadic children: every caller's blocks must render, not just the first.
+    var children = Array.prototype.slice.call(arguments, 2);
     return el('section', { class: 'card' }, [
       el('h3', {}, [
         el('span', { text: title }),
         subtitle ? el('span', { class: 'card-subtitle', text: subtitle }) : null
-      ]),
-      children
-    ]);
+      ])
+    ].concat(children));
   }
 
   function makeTable(headers, rows, extraClass) {
