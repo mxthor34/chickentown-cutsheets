@@ -628,16 +628,16 @@
 
   function buildBroilerFlow(a) {
     var buckets = [
-      ['b_cut_whole', 'Whole birds', true],
-      ['b_cut_half', 'Half birds', true],
-      ['b_cut_spatch', 'Spatch-cocked birds', true],
-      ['b_cut_quarter', 'Quarter cut birds', true],
-      ['b_cut_full', 'Full cut birds', true],
-      ['b_ground_plain', 'Plain ground chicken', true],
-      ['b_sausage_hot_italian', 'Hot Italian sausage birds', true],
-      ['b_sausage_sweet_italian', 'Sweet Italian sausage birds', true],
-      ['b_sausage_breakfast', 'Breakfast sausage birds', true],
-      ['b_sausage_chorizo', 'Chorizo birds', true]
+      ['b_cut_whole', '# Whole birds', true],
+      ['b_cut_half', '# Half birds', true],
+      ['b_cut_spatch', '# Spatch-cocked birds', true],
+      ['b_cut_quarter', '# Quarter cut birds', true],
+      ['b_cut_full', '# Full cut birds', true],
+      ['b_ground_plain', '# Ground chicken birds', true],
+      ['b_sausage_hot_italian', '# Hot Italian sausage birds', true],
+      ['b_sausage_sweet_italian', '# Sweet Italian sausage birds', true],
+      ['b_sausage_breakfast', '# Breakfast sausage birds', true],
+      ['b_sausage_chorizo', '# Chorizo sausage birds', true]
     ];
     var sum = 0;
     var items = buckets.map(function (b) {
@@ -649,18 +649,18 @@
     var matches = sum === expected;
     var diff = sum - expected;
 
-    var c = card('BIRD FLOW — primary buckets',
-      'whole + half + spatch + quarter + full + ground + all four sausage flavours',
+    var c = card('CUT INSTRUCTIONS',
+      'number of birds for each cut option — follow the list in order',
       el('div', {
         class: 'flag ' + (matches ? 'ok' : 'bad'),
         text: matches
-          ? '✓ Bird flow total ' + sum + ' matches approx birds (' + expected + ').'
-          : '⚠ MISMATCH: primary buckets total ' + sum + ' birds but approx birds = ' + expected +
+          ? '✓ Cut instructions total ' + sum + ' birds — matches approx birds (' + expected + ').'
+          : '⚠ MISMATCH: cut instructions total ' + sum + ' birds but approx birds = ' + expected +
             ' (difference ' + (diff > 0 ? '+' : '') + diff + ').'
       }),
       countTable(items),
       makeTable(['Totals', 'Birds'], [[
-        el('strong', { text: 'Sum of primary buckets' }),
+        el('strong', { text: 'Total birds across cut instructions' }),
         el('span', { class: 'count', text: String(sum) })
       ], {
         className: 'total-row',
@@ -707,16 +707,16 @@
     var whole = num(effectiveValue('t_whole_turkeys', a));
     var full = num(effectiveValue('t_full_cut', a));
     var other = [
-      ['t_ground_plain', 'Plain ground turkey', false],
-      ['t_sausage_hot_italian', 'Hot Italian sausage birds', false],
-      ['t_sausage_sweet_italian', 'Sweet Italian sausage birds', false],
-      ['t_sausage_breakfast', 'Breakfast sausage birds', false],
-      ['t_sausage_chorizo', 'Chorizo birds', false]
+      ['t_ground_plain', '# Ground turkey birds', false],
+      ['t_sausage_hot_italian', '# Hot Italian sausage birds', false],
+      ['t_sausage_sweet_italian', '# Sweet Italian sausage birds', false],
+      ['t_sausage_breakfast', '# Breakfast sausage birds', false],
+      ['t_sausage_chorizo', '# Chorizo sausage birds', false]
     ].map(function (b) { return [num(effectiveValue(b[0], a)), b[1], b[2]]; });
 
-    var c = card('BIRD FLOW — whole / full cut',
-      'selected full-cut options are multiplied by the full-cut bird count below',
-      countTable([[whole, 'Whole turkeys', true], [full, 'Full-cut turkeys', true]].concat(other))
+    var c = card('CUT INSTRUCTIONS',
+      'number of birds for each cut option — follow the list in order',
+      countTable([[whole, '# Whole turkeys', true], [full, '# Full cut turkeys', true]].concat(other))
     );
     c.classList.add('flow-card');
 
@@ -746,7 +746,7 @@
       ? [['b_deboned_thighs', 'Birds with thighs deboned'], ['b_deboned_drumsticks', 'Birds with drumsticks deboned']]
       : [['t_deboned_thighs', 'Birds with thighs deboned'], ['t_deboned_drumsticks', 'Birds with drumsticks deboned']];
     return card('Deboning services — not extra birds', 'may overlap the primary buckets',
-      el('p', { class: 'service-note', text: 'These are services applied to birds already counted in bird flow above. Do NOT add these counts to the bird total — the same bird can appear in several buckets.' }),
+      el('p', { class: 'service-note', text: 'These are services applied to birds already counted in the cut instructions above. Do NOT add these counts to the bird total — the same bird can appear in several cut options.' }),
       makeTable(['Service', 'Birds'], keys.map(function (k) {
         return [el('span', { text: k[1] }), el('span', { class: 'count', text: String(num(effectiveValue(k[0], a))) })];
       }))

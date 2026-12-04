@@ -205,7 +205,8 @@ textarea { font: inherit; }
 /* Bird flow gets extra visual weight — this is what cutting staff work from. */
 .flow-card { border-left: 6px solid var(--green-700); }
 .flow-card > h3 { font-size: 1.2rem; color: var(--green-800); }
-.flow-card .count { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 1.1rem; }
+.flow-card .count { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 1.35rem; }
+.flow-card td:first-child { font-size: 1.05rem; }
 .flow-card tr.primary td:first-child { font-weight: 700; }
 .total-row td { background: #eef5f0; font-weight: 800; border-top: 2px solid var(--green-700); }
 .flag {
