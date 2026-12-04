@@ -30,6 +30,7 @@ be selected at once, each with its own bird count.
 | `b_cut_spatch` | Spatch-cocked birds |
 | `b_cut_quarter` | Quarter cut birds |
 | `b_cut_full` | Full cut birds |
+| `b_wing_style` | `split` (12-pk split wings) or `whole` (6-pk whole wings), shown next to full-cut birds |
 | `b_deboned_thighs` | Birds whose thighs are deboned |
 | `b_deboned_drumsticks` | Birds whose drumsticks are deboned |
 | `b_ground_plain` | Birds going to plain ground chicken |

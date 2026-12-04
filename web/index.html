@@ -132,6 +132,15 @@
             <input type="number" class="count-input" data-count="b_cut_full" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Number of full cut birds" placeholder="0">
           </div>
         </div>
+
+        <div class="field sub-field">
+          <label for="b_wing_style">Wings for full cut birds</label>
+          <select id="b_wing_style">
+            <option value="split">Split wings (12 pk)</option>
+            <option value="whole">Whole wings (6 pk)</option>
+          </select>
+          <p class="field-hint">Shown on the staff cut sheet next to the full cut bird count.</p>
+        </div>
         <p class="help small">
           Quarter cut: 2 leg-quarter packs, 2 split-breast packs, 1 whole-wings (6 pk), bulk back boxes.<br>
           Full cut: 1 lb boneless breasts, 1 lb tenders, 4-pk thighs, 4-pk drumsticks, split/whole wings, bulk back boxes.
@@ -399,6 +408,6 @@
 
   <!-- config.js is injected at deploy time; config.example.js shows the shape. -->
   <script src="./config.js"></script>
-  <script src="./app.js" defer></script>
+  <script src="./app.js?v=2" defer></script>
 </body>
 </html>

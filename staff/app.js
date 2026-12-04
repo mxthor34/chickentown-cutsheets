@@ -45,6 +45,7 @@
   ];
   var BROILER_KEYS = [
     'b_cut_whole', 'b_cut_half', 'b_cut_spatch', 'b_cut_quarter', 'b_cut_full',
+    'b_wing_style',
     'b_deboned_thighs', 'b_deboned_drumsticks', 'b_ground_plain',
     'b_sausage_hot_italian', 'b_sausage_sweet_italian', 'b_sausage_breakfast',
     'b_sausage_chorizo', 'b_livers_packaging', 'b_livers_retail_packs',
@@ -74,6 +75,7 @@
     b_cut_spatch: 'Spatch-cocked birds',
     b_cut_quarter: 'Quarter cut birds',
     b_cut_full: 'Full cut birds',
+    b_wing_style: 'Full cut wing style',
     b_deboned_thighs: 'Thighs deboned (service)',
     b_deboned_drumsticks: 'Drumsticks deboned (service)',
     b_ground_plain: 'Plain ground chicken',
@@ -612,7 +614,6 @@
       buildBoneParts(a, turkey ? 't' : 'b'),
       buildLabelsAndNotes(a)
     ];
-    if (!turkey) content.splice(2, 0, buildBroilerPackExpectations(a));
 
     els.detailBody.replaceChildren.apply(els.detailBody, content);
     els.detailHeading.textContent = s.farm + ' — ' + (s.date || 'No date') + ' (' + speciesLabel(s.species) + ')';
@@ -633,7 +634,7 @@
       ['b_cut_half', '# Half birds', true],
       ['b_cut_spatch', '# Spatch-cocked birds', true],
       ['b_cut_quarter', '# Quarter cut birds', true],
-      ['b_cut_full', '# Full cut birds', true],
+      ['b_cut_full', '# Full cut birds (' + (str(effectiveValue('b_wing_style', a)) === 'whole' ? 'whole wings' : 'split wings') + ')', true],
       ['b_ground_plain', '# Ground chicken birds', true],
       ['b_sausage_hot_italian', '# Hot Italian sausage birds', true],
       ['b_sausage_sweet_italian', '# Sweet Italian sausage birds', true],
@@ -673,35 +674,6 @@
     );
     c.classList.add('flow-card');
     return c;
-  }
-
-  function buildBroilerPackExpectations(a) {
-    var quarter = num(effectiveValue('b_cut_quarter', a));
-    var full = num(effectiveValue('b_cut_full', a));
-    var blocks = [];
-    if (quarter > 0) {
-      blocks.push(el('h4', { text: 'Quarter cut — ' + quarter + ' bird(s)' }));
-      blocks.push(makeTable(['Expected part', 'Quantity'], [
-        ['Leg-quarter packs', '2 per bird → ' + (quarter * 2) + ' packs'],
-        ['Split-breast packs', '2 per bird → ' + (quarter * 2) + ' packs'],
-        ['Whole wings (6 pk)', '1 per bird → ' + quarter + ' six-packs (' + (quarter * 6) + ' wings)'],
-        ['Bulk back boxes', '30 lb each → ' + quarter + ' box(es)']
-      ]));
-    }
-    if (full > 0) {
-      blocks.push(el('h4', { text: 'Full cut — ' + full + ' bird(s)' }));
-      blocks.push(makeTable(['Expected part', 'Quantity'], [
-        ['Boneless breasts', '1 lb per bird → ' + full + ' lb'],
-        ['Tenders', '1 lb per bird → ' + full + ' lb'],
-        ['Bone-in thigh 4-packs', '4 per bird → ' + (full * 4) + ' thighs in ' + full + ' four-packs'],
-        ['Drumstick 4-packs', '4 per bird → ' + (full * 4) + ' drumsticks in ' + full + ' four-packs'],
-        ['Wings (choose one style)', '12-pk split OR 6-pk whole per bird → ' + (full * 12) + ' split pieces / ' + (full * 6) + ' whole wings'],
-        ['Bulk back boxes', '30 lb each → ' + full + ' box(es)']
-      ]));
-    }
-    if (!blocks.length) blocks.push(el('p', { class: 'muted', text: 'No quarter-cut or full-cut birds on this cut sheet.' }));
-    return card('Expected pack counts (broiler)',
-      'per-bird quantities from CONTRACT.md, multiplied by bird count', blocks);
   }
 
   function buildTurkeyFlow(a) {

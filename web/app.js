@@ -168,7 +168,8 @@
     ORGAN_KEYS.forEach(function (key) { a[key + '_packaging'] = 'bulk'; });
     BONE_KEYS.forEach(function (key) { a[key] = 'BULK'; });
 
-    // Turkey full-cut option defaults (contract: 1, bone_in, skin_on, 2/2/2).
+    // Broiler full-cut wing style and turkey full-cut option defaults.
+    a.b_wing_style = 'split';
     a.t_breast_pack = 1;
     a.t_bone = 'bone_in';
     a.t_skin = 'skin_on';
@@ -216,6 +217,11 @@
       if (raw === '') { a[key] = 'BULK'; return; }
       a[key] = /^\d+$/.test(raw) ? parseInt(raw, 10) : raw;
     });
+
+    // Broiler full-cut wing styles (split 12-pk or whole 6-pk).
+    if (species === 'broiler') {
+      a.b_wing_style = el('b_wing_style').value === 'whole' ? 'whole' : 'split';
+    }
 
     // Turkey full-cut options (only meaningful for turkeys).
     if (species === 'turkey') {
@@ -408,6 +414,7 @@
       el(key).value = a[key] == null ? '' : String(a[key]).toUpperCase();
     });
 
+    setSelect('b_wing_style', a.b_wing_style === 'whole' ? 'whole' : 'split');
     setSelect('t_breast_pack', a.t_breast_pack === 2 ? 2 : 1);
     setSelect('t_bone', a.t_bone === 'boneless' ? 'boneless' : 'bone_in');
     setSelect('t_skin', a.t_skin === 'skinless' ? 'skinless' : 'skin_on');
