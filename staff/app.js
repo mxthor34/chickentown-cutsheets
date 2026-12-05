@@ -229,7 +229,7 @@
   }
   function statusClass(status) {
     var s = str(status).toLowerCase();
-    if (s === 'pending') return 'pending';
+    if (s === 'pending' || s === 'pending_review' || s === 'edit_pending') return 'pending';
     if (s === 'approved') return 'approved';
     if (s === 'rejected') return 'rejected';
     return '';
@@ -614,6 +614,30 @@
       buildBoneParts(a, turkey ? 't' : 'b'),
       buildLabelsAndNotes(a)
     ];
+
+    if (str(s.status) === 'pending_review') {
+      var review = el('section', { class: 'card review-actions' }, [
+        el('h3', { text: 'New farm — manager review required' }),
+        el('p', { class: 'muted', text: 'First cut sheet for ' + s.farm +
+          ' (' + str(a.contact_phone || 'no phone') + '). Approve to place it on the live cut-sheet list.' }),
+        el('button', {
+          type: 'button', class: 'btn btn-primary btn-small', text: 'Approve cut sheet',
+          onClick: function () {
+            callRpc('approve_cutsheet_submission', { p_id: s.id }, 'Cut sheet approved')
+              .catch(function (err) { toast(err.message, 'error'); });
+          }
+        }),
+        el('button', {
+          type: 'button', class: 'btn btn-secondary btn-small', text: 'Reject',
+          onClick: function () {
+            var reason = window.prompt('Reason for rejection (optional):') || '';
+            callRpc('reject_cutsheet_submission', { p_id: s.id, p_reason: reason }, 'Cut sheet rejected')
+              .catch(function (err) { toast(err.message, 'error'); });
+          }
+        })
+      ]);
+      content.unshift(review);
+    }
 
     els.detailBody.replaceChildren.apply(els.detailBody, content);
     els.detailHeading.textContent = s.farm + ' — ' + (s.date || 'No date') + ' (' + speciesLabel(s.species) + ')';

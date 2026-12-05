@@ -13,7 +13,8 @@ create table if not exists public.cutsheet_submissions (
   notes             text not null default '',
   answers           jsonb not null default '{}'::jsonb,
   status            text not null default 'submitted'
-                      check (status in ('submitted', 'edit_pending', 'approved')),
+                      check (status in ('submitted', 'edit_pending', 'approved',
+                                        'pending_review', 'rejected')),
   submitted_at      timestamptz not null default now(),
   updated_at        timestamptz not null default now(),
   constraint cutsheet_one_per_farm_date_species unique (farm_name, slaughter_date, species)
@@ -91,6 +92,125 @@ create trigger cutsheet_edit_requests_audit
 after insert or update on public.cutsheet_edit_requests
 for each row execute function public.log_cutsheet_change();
 
+-- Server-side validation. The public form can be bypassed, so the database
+-- enforces bounds and allowed option values on every insert/update.
+create or replace function public.validate_cutsheet_submission()
+returns trigger
+language plpgsql
+as $$
+declare k text; v jsonb; n numeric; s text; bird_sum numeric := 0;
+begin
+  if new.farm_name is null or length(btrim(new.farm_name)) not between 1 and 100 then
+    raise exception 'Farm name must be 1-100 characters';
+  end if;
+  if new.contact_phone is null or length(btrim(new.contact_phone)) not between 5 and 30 then
+    raise exception 'Contact phone must be 5-30 characters';
+  end if;
+  if new.species not in ('broiler', 'turkey') then
+    raise exception 'Species must be broiler or turkey';
+  end if;
+  if new.approx_birds is null or new.approx_birds < 1 or new.approx_birds > 100000 then
+    raise exception 'Approx birds must be between 1 and 100000';
+  end if;
+  if new.slaughter_date is null or new.slaughter_date < date '2020-01-01'
+     or new.slaughter_date > current_date + 365 then
+    raise exception 'Slaughter date is out of range';
+  end if;
+  if coalesce(length(new.custom_label_notes), 0) > 500 or coalesce(length(new.notes), 0) > 1000 then
+    raise exception 'Notes exceed maximum length';
+  end if;
+  for k, v in select key, value from jsonb_each(coalesce(new.answers, '{}'::jsonb)) loop
+    if jsonb_typeof(v) = 'number' then
+      n := v::text::numeric;
+      if n < 0 or n > 100000 then
+        raise exception 'Invalid numeric value for %', k;
+      end if;
+    elsif jsonb_typeof(v) = 'string' then
+      s := v #>> '{}';
+      if length(s) > 500 then
+        raise exception 'Text too long for %', k;
+      end if;
+      if k = 'b_wing_style' and s not in ('split', 'whole') then
+        raise exception 'Invalid broiler wing style';
+      end if;
+      if k = 't_bone' and s not in ('bone_in', 'boneless') then
+        raise exception 'Invalid turkey bone option';
+      end if;
+      if k = 't_skin' and s not in ('skin_on', 'skinless') then
+        raise exception 'Invalid turkey skin option';
+      end if;
+      if k in ('b_feet','b_neck','b_stock_bag','t_feet','t_neck','t_giblets')
+         and s not in ('ALL','BULK') and s !~ '^\d+$' then
+        raise exception 'Invalid bone part value for %', k;
+      end if;
+    end if;
+  end loop;
+  foreach k in array array[
+    'b_cut_whole','b_cut_half','b_cut_spatch','b_cut_quarter','b_cut_full',
+    'b_ground_plain','b_sausage_hot_italian','b_sausage_sweet_italian',
+    'b_sausage_breakfast','b_sausage_chorizo','t_whole_turkeys','t_full_cut',
+    't_ground_plain','t_sausage_hot_italian','t_sausage_sweet_italian',
+    't_sausage_breakfast','t_sausage_chorizo'
+  ] loop
+    bird_sum := bird_sum + coalesce((new.answers ->> k)::numeric, 0);
+  end loop;
+  if bird_sum <= 0 then
+    raise exception 'At least one bird count is required';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists cutsheet_validate on public.cutsheet_submissions;
+create trigger cutsheet_validate
+before insert or update on public.cutsheet_submissions
+for each row execute function public.validate_cutsheet_submission();
+
+-- The first cut sheet from a new farm/phone waits for manager review.
+create or replace function public.review_new_cutsheet_client()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not exists (
+    select 1 from public.cutsheet_submissions
+    where farm_name = new.farm_name and contact_phone = new.contact_phone
+  ) then
+    new.status := 'pending_review';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists cutsheet_review_new_client on public.cutsheet_submissions;
+create trigger cutsheet_review_new_client
+before insert on public.cutsheet_submissions
+for each row execute function public.review_new_cutsheet_client();
+
+-- Manager actions for first-time-farm review.
+create or replace function public.approve_cutsheet_submission(p_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  update public.cutsheet_submissions
+    set status = 'submitted', updated_at = now()
+    where id = p_id and status = 'pending_review';
+  if not found then raise exception 'Cut sheet % is not pending review', p_id; end if;
+end;
+$$;
+
+create or replace function public.reject_cutsheet_submission(p_id uuid, p_reason text default '')
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  update public.cutsheet_submissions
+    set status = 'rejected', updated_at = now(),
+        notes = coalesce(notes, '') || ' | Rejected: ' || coalesce(p_reason, '')
+    where id = p_id and status = 'pending_review';
+  if not found then raise exception 'Cut sheet % is not pending review', p_id; end if;
+end;
+$$;
+
 -- Manager actions: apply or reject a pending edit atomically.
 create or replace function public.approve_cutsheet_edit(p_request_id uuid)
 returns void
@@ -144,6 +264,8 @@ grant select on public.cutsheet_submissions, public.cutsheet_edit_requests,
                 public.cutsheet_audit to authenticated;
 grant execute on function public.approve_cutsheet_edit(uuid) to authenticated;
 grant execute on function public.reject_cutsheet_edit(uuid, text) to authenticated;
+grant execute on function public.approve_cutsheet_submission(uuid) to authenticated;
+grant execute on function public.reject_cutsheet_submission(uuid, text) to authenticated;
 
 drop policy if exists "client submit cutsheet" on public.cutsheet_submissions;
 create policy "client submit cutsheet" on public.cutsheet_submissions
