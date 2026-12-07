@@ -323,6 +323,26 @@
   }
 
   // -------------------------------------------------------------------- auth
+  // Some mobile browsers deny Web Storage (private mode / strict settings).
+  // Keep the session in memory as a fallback so sign-in still works. Each tab
+  // has its own token, so multiple staff sessions remain independent.
+  var memorySession = {};
+  function storeSet(key, value) {
+    memorySession[key] = value;
+    try { sessionStorage.setItem(key, value); } catch (e) { /* storage blocked */ }
+  }
+  function storeGet(key) {
+    try {
+      var value = sessionStorage.getItem(key);
+      if (value) return value;
+    } catch (e) { /* storage blocked */ }
+    return memorySession[key] || null;
+  }
+  function storeRemove(key) {
+    memorySession[key] = null;
+    try { sessionStorage.removeItem(key); } catch (e) { /* storage blocked */ }
+  }
+
   function signIn(email, password) {
     // Staff sign-in uses the anon apikey header; no Bearer token exists yet.
     return fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', {
@@ -332,16 +352,16 @@
       cache: 'no-store'
     }).then(function (res) { return readJson(res, false); }).then(function (data) {
       if (!data || !data.access_token) throw new Error('Sign-in did not return an access token.');
-      // Token lives in sessionStorage only — it disappears when the tab/session ends.
-      sessionStorage.setItem(TOKEN_KEY, data.access_token);
-      sessionStorage.setItem(EMAIL_KEY, (data.user && data.user.email) || email);
+      // Token is per-tab: sessionStorage when allowed, memory otherwise.
+      storeSet(TOKEN_KEY, data.access_token);
+      storeSet(EMAIL_KEY, (data.user && data.user.email) || email);
       return data;
     });
   }
 
   function signOut(message) {
-    sessionStorage.removeItem(TOKEN_KEY);
-    sessionStorage.removeItem(EMAIL_KEY);
+    storeRemove(TOKEN_KEY);
+    storeRemove(EMAIL_KEY);
     state.submissions = [];
     state.editRequests = [];
     state.selectedFarm = '';
@@ -354,14 +374,14 @@
   function showApp() {
     els.loginScreen.classList.add('hidden');
     els.appScreen.classList.remove('hidden');
-    els.signedInAs.textContent = sessionStorage.getItem(EMAIL_KEY) || 'Signed in';
+    els.signedInAs.textContent = storeGet(EMAIL_KEY) || 'Signed in';
     setView('list');
   }
 
   // ---------------------------------------------------------------- REST glue
   function apiFetch(url, options) {
     var opts = options || {};
-    var token = sessionStorage.getItem(TOKEN_KEY);
+    var token = storeGet(TOKEN_KEY);
     var headers = { apikey: ANON_KEY };
     if (token) headers.Authorization = 'Bearer ' + token;
     Object.keys(opts.headers || {}).forEach(function (k) { headers[k] = opts.headers[k]; });
@@ -1034,7 +1054,7 @@
       els.loginSubmit.disabled = true;
       return;
     }
-    if (sessionStorage.getItem(TOKEN_KEY)) {
+    if (storeGet(TOKEN_KEY)) {
       showApp();
       refreshAll();
     }
