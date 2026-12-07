@@ -31,15 +31,14 @@ be selected at once, each with its own bird count.
 | `b_cut_quarter` | Quarter cut birds |
 | `b_cut_full` | Full cut birds |
 | `b_wing_style` | `split` (12-pk split wings) or `whole` (6-pk whole wings), shown next to full-cut birds |
-| `b_deboned_thighs` | Birds whose thighs are deboned |
-| `b_deboned_drumsticks` | Birds whose drumsticks are deboned |
-| `b_thighs_retail` | Boneless thighs designated for retail packaging |
-| `b_thighs_ground` | Boneless thighs designated for ground product |
-| `b_ground_plain` | Birds going to plain ground chicken |
-| `b_sausage_hot_italian` | Birds going to Hot Italian sausage |
-| `b_sausage_sweet_italian` | Birds going to Sweet Italian sausage |
-| `b_sausage_breakfast` | Birds going to Breakfast sausage |
-| `b_sausage_chorizo` | Birds going to Chorizo |
+| `b_deboned_drumsticks` | # of birds with drumsticks deboned for grinding |
+| `b_deboned_thighs` | # of birds with thighs deboned for grinding |
+| `b_thighs_retail` | # of birds with thighs deboned for retail pack |
+| `b_ground_plain_pct` | % of birds designated for plain ground chicken (0-100) |
+| `b_sausage_hot_italian_pct` | % of birds for Hot Italian sausage (0-100) |
+| `b_sausage_sweet_italian_pct` | % of birds for Sweet Italian sausage (0-100) |
+| `b_sausage_breakfast_pct` | % of birds for Breakfast sausage (0-100) |
+| `b_sausage_chorizo_pct` | % of birds for Chorizo sausage (0-100) |
 | `b_livers_packaging` | `retail` (\$1/1-lb pack) or `bulk` (no charge, 10 lb+ bag) |
 | `b_livers_retail_packs` | Retail 1-lb packs, only when packaging = `retail` |
 | `b_hearts_packaging` | `retail` (\$2/1-lb pack) or `bulk` |
@@ -60,11 +59,11 @@ be selected at once, each with its own bird count.
 | `t_wings_pack` | `2` or `4` packs per bird |
 | `t_thighs_pack` | `2` or `4` packs per bird |
 | `t_legs_pack` | `2` or `4` packs per bird |
-| `t_deboned_thighs`, `t_deboned_drumsticks` | Birds receiving deboning service |
-| `t_thighs_retail` | Boneless thighs designated for retail packaging |
-| `t_thighs_ground` | Boneless thighs designated for ground product |
-| `t_ground_plain` | Birds going to ground turkey |
-| `t_sausage_hot_italian`, `t_sausage_sweet_italian`, `t_sausage_breakfast`, `t_sausage_chorizo` | Birds per sausage flavor |
+| `t_deboned_drumsticks` | # of birds with drumsticks deboned for grinding |
+| `t_deboned_thighs` | # of birds with thighs deboned for grinding |
+| `t_thighs_retail` | # of birds with thighs deboned for retail pack |
+| `t_ground_plain_pct` | % of birds designated for ground turkey (0-100) |
+| `t_sausage_hot_italian_pct`, `t_sausage_sweet_italian_pct`, `t_sausage_breakfast_pct`, `t_sausage_chorizo_pct` | % of birds per sausage flavor (0-100) |
 | `t_livers_packaging`, `t_hearts_packaging` | `retail` or `bulk` |
 | `t_livers_retail_packs`, `t_hearts_retail_packs` | Retail pack counts |
 | `t_feet`, `t_neck`, `t_giblets` | `ALL`, `BULK`, or integer pack count |
@@ -80,7 +79,7 @@ between each farm's cut sheets while keeping the date/species filters.
 
 **Broiler primary buckets** (sum should be compared with `approx_birds`):
 
-`whole + half + spatch + quarter + full + ground_plain + all four sausage flavors`
+`whole + half + spatch + quarter + full` (ground and sausage are now percentages, not bird counts)
 
 Deboned thighs/drumsticks counts are *services* applied to birds and may
 overlap the primary buckets — show them separately and label them as services,

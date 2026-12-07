@@ -125,6 +125,9 @@ begin
       if n < 0 or n > 100000 then
         raise exception 'Invalid numeric value for %', k;
       end if;
+      if right(k, 4) = '_pct' and n > 100 then
+        raise exception 'Percentage must be 0-100 for %', k;
+      end if;
     elsif jsonb_typeof(v) = 'string' then
       s := v #>> '{}';
       if length(s) > 500 then

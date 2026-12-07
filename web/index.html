@@ -147,52 +147,49 @@
         </p>
 
         <h3>Deboning services</h3>
-        <p class="help">Services on birds above — do <strong>not</strong> add these to the bird total.</p>
+        <p class="help">Enter the <strong># of birds</strong> for each service. These services are on birds already counted above — do <strong>not</strong> add them to the bird total.</p>
         <div class="choice-grid">
           <div class="choice-row is-off">
-            <label class="choice-label"><input type="checkbox" data-toggle="b_deboned_thighs"> <span>Thighs deboned</span></label>
-            <input type="number" class="count-input" data-count="b_deboned_thighs" min="0" step="1" inputmode="numeric" aria-label="Birds with thighs deboned" placeholder="0">
+            <label class="choice-label"><input type="checkbox" data-toggle="b_deboned_drumsticks"> <span>Drumsticks deboned (for grinding):</span></label>
+            <input type="number" class="count-input" data-count="b_deboned_drumsticks" min="0" step="1" inputmode="numeric" aria-label="# of birds with drumsticks deboned for grinding" placeholder="0">
           </div>
           <div class="choice-row is-off">
-            <label class="choice-label"><input type="checkbox" data-toggle="b_deboned_drumsticks"> <span>Drumsticks deboned</span></label>
-            <input type="number" class="count-input" data-count="b_deboned_drumsticks" min="0" step="1" inputmode="numeric" aria-label="Birds with drumsticks deboned" placeholder="0">
+            <label class="choice-label"><input type="checkbox" data-toggle="b_deboned_thighs"> <span>Thighs deboned (for grinding):</span></label>
+            <input type="number" class="count-input" data-count="b_deboned_thighs" min="0" step="1" inputmode="numeric" aria-label="# of birds with thighs deboned for grinding" placeholder="0">
           </div>
           <div class="choice-row is-off">
-            <label class="choice-label"><input type="checkbox" data-toggle="b_thighs_retail"> <span>Boneless thighs — retail packaging</span></label>
-            <input type="number" class="count-input" data-count="b_thighs_retail" min="0" step="1" inputmode="numeric" aria-label="Boneless thighs for retail packaging" placeholder="0">
-          </div>
-          <div class="choice-row is-off">
-            <label class="choice-label"><input type="checkbox" data-toggle="b_thighs_ground"> <span>Boneless thighs — ground product</span></label>
-            <input type="number" class="count-input" data-count="b_thighs_ground" min="0" step="1" inputmode="numeric" aria-label="Boneless thighs for ground product" placeholder="0">
+            <label class="choice-label"><input type="checkbox" data-toggle="b_thighs_retail"> <span>Thighs deboned (for retail pack):</span></label>
+            <input type="number" class="count-input" data-count="b_thighs_retail" min="0" step="1" inputmode="numeric" aria-label="# of birds with thighs deboned for retail pack" placeholder="0">
           </div>
         </div>
 
         <h3>Ground</h3>
+        <p class="help">Enter the <strong>% of birds</strong> designated for ground product.</p>
         <div class="choice-grid">
           <div class="choice-row is-off">
-            <label class="choice-label"><input type="checkbox" data-toggle="b_ground_plain"> <span>Plain ground chicken</span></label>
-            <input type="number" class="count-input" data-count="b_ground_plain" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Birds for plain ground chicken" placeholder="0">
+            <label class="choice-label"><input type="checkbox" data-toggle="b_ground_plain_pct"> <span>Plain ground chicken (%):</span></label>
+            <input type="number" class="count-input" data-count="b_ground_plain_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of birds for plain ground chicken" placeholder="0">
           </div>
         </div>
 
         <h3>Sausage</h3>
-        <p class="help">Pick any flavors and enter a bird count for each.</p>
+        <p class="help">Pick any flavors and enter the <strong>% of birds</strong> designated for each flavor.</p>
         <div class="choice-grid">
           <div class="choice-row is-off">
-            <label class="choice-label"><input type="checkbox" data-toggle="b_sausage_hot_italian"> <span>Hot Italian</span></label>
-            <input type="number" class="count-input" data-count="b_sausage_hot_italian" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Birds for Hot Italian sausage" placeholder="0">
+            <label class="choice-label"><input type="checkbox" data-toggle="b_sausage_hot_italian_pct"> <span>Hot Italian (%):</span></label>
+            <input type="number" class="count-input" data-count="b_sausage_hot_italian_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of birds for Hot Italian sausage" placeholder="0">
           </div>
           <div class="choice-row is-off">
-            <label class="choice-label"><input type="checkbox" data-toggle="b_sausage_sweet_italian"> <span>Sweet Italian</span></label>
-            <input type="number" class="count-input" data-count="b_sausage_sweet_italian" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Birds for Sweet Italian sausage" placeholder="0">
+            <label class="choice-label"><input type="checkbox" data-toggle="b_sausage_sweet_italian_pct"> <span>Sweet Italian (%):</span></label>
+            <input type="number" class="count-input" data-count="b_sausage_sweet_italian_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of birds for Sweet Italian sausage" placeholder="0">
           </div>
           <div class="choice-row is-off">
-            <label class="choice-label"><input type="checkbox" data-toggle="b_sausage_breakfast"> <span>Breakfast</span></label>
-            <input type="number" class="count-input" data-count="b_sausage_breakfast" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Birds for Breakfast sausage" placeholder="0">
+            <label class="choice-label"><input type="checkbox" data-toggle="b_sausage_breakfast_pct"> <span>Breakfast (%):</span></label>
+            <input type="number" class="count-input" data-count="b_sausage_breakfast_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of birds for Breakfast sausage" placeholder="0">
           </div>
           <div class="choice-row is-off">
-            <label class="choice-label"><input type="checkbox" data-toggle="b_sausage_chorizo"> <span>Chorizo</span></label>
-            <input type="number" class="count-input" data-count="b_sausage_chorizo" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Birds for Chorizo sausage" placeholder="0">
+            <label class="choice-label"><input type="checkbox" data-toggle="b_sausage_chorizo_pct"> <span>Chorizo (%):</span></label>
+            <input type="number" class="count-input" data-count="b_sausage_chorizo_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of birds for Chorizo sausage" placeholder="0">
           </div>
         </div>
 
@@ -307,51 +304,49 @@
         </fieldset>
 
         <h3>Deboning services</h3>
-        <p class="help">Services on birds above — do <strong>not</strong> add these to the bird total.</p>
+        <p class="help">Enter the <strong># of birds</strong> for each service. These services are on birds already counted above — do <strong>not</strong> add them to the bird total.</p>
         <div class="choice-grid">
           <div class="choice-row is-off">
-            <label class="choice-label"><input type="checkbox" data-toggle="t_deboned_thighs"> <span>Thighs deboned</span></label>
-            <input type="number" class="count-input" data-count="t_deboned_thighs" min="0" step="1" inputmode="numeric" aria-label="Birds with thighs deboned" placeholder="0">
+            <label class="choice-label"><input type="checkbox" data-toggle="t_deboned_drumsticks"> <span>Drumsticks deboned (for grinding):</span></label>
+            <input type="number" class="count-input" data-count="t_deboned_drumsticks" min="0" step="1" inputmode="numeric" aria-label="# of birds with drumsticks deboned for grinding" placeholder="0">
           </div>
           <div class="choice-row is-off">
-            <label class="choice-label"><input type="checkbox" data-toggle="t_deboned_drumsticks"> <span>Drumsticks deboned</span></label>
-            <input type="number" class="count-input" data-count="t_deboned_drumsticks" min="0" step="1" inputmode="numeric" aria-label="Birds with drumsticks deboned" placeholder="0">
+            <label class="choice-label"><input type="checkbox" data-toggle="t_deboned_thighs"> <span>Thighs deboned (for grinding):</span></label>
+            <input type="number" class="count-input" data-count="t_deboned_thighs" min="0" step="1" inputmode="numeric" aria-label="# of birds with thighs deboned for grinding" placeholder="0">
           </div>
           <div class="choice-row is-off">
-            <label class="choice-label"><input type="checkbox" data-toggle="t_thighs_retail"> <span>Boneless thighs — retail packaging</span></label>
-            <input type="number" class="count-input" data-count="t_thighs_retail" min="0" step="1" inputmode="numeric" aria-label="Boneless thighs for retail packaging" placeholder="0">
-          </div>
-          <div class="choice-row is-off">
-            <label class="choice-label"><input type="checkbox" data-toggle="t_thighs_ground"> <span>Boneless thighs — ground product</span></label>
-            <input type="number" class="count-input" data-count="t_thighs_ground" min="0" step="1" inputmode="numeric" aria-label="Boneless thighs for ground product" placeholder="0">
+            <label class="choice-label"><input type="checkbox" data-toggle="t_thighs_retail"> <span>Thighs deboned (for retail pack):</span></label>
+            <input type="number" class="count-input" data-count="t_thighs_retail" min="0" step="1" inputmode="numeric" aria-label="# of birds with thighs deboned for retail pack" placeholder="0">
           </div>
         </div>
 
         <h3>Ground</h3>
+        <p class="help">Enter the <strong>% of birds</strong> designated for ground product.</p>
         <div class="choice-grid">
           <div class="choice-row is-off">
-            <label class="choice-label"><input type="checkbox" data-toggle="t_ground_plain"> <span>Plain ground turkey</span></label>
-            <input type="number" class="count-input" data-count="t_ground_plain" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Birds for plain ground turkey" placeholder="0">
+            <label class="choice-label"><input type="checkbox" data-toggle="t_ground_plain_pct"> <span>Plain ground turkey (%):</span></label>
+            <input type="number" class="count-input" data-count="t_ground_plain_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of birds for plain ground turkey" placeholder="0">
           </div>
         </div>
 
         <h3>Sausage</h3>
+        <p class="help">Pick any flavors and enter the <strong>% of birds</strong> designated for each flavor.</p>
         <div class="choice-grid">
           <div class="choice-row is-off">
-            <label class="choice-label"><input type="checkbox" data-toggle="t_sausage_hot_italian"> <span>Hot Italian</span></label>
-            <input type="number" class="count-input" data-count="t_sausage_hot_italian" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Birds for Hot Italian sausage" placeholder="0">
+            <label class="choice-label"><input type="checkbox" data-toggle="t_sausage_hot_italian_pct"> <span>Hot Italian (%):</span></label>
+            <input type="number" class="count-input" data-count="t_sausage_hot_italian_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of birds for Hot Italian sausage" placeholder="0">
           </div>
           <div class="choice-row is-off">
-            <label class="choice-label"><input type="checkbox" data-toggle="t_sausage_sweet_italian"> <span>Sweet Italian</span></label>
-            <input type="number" class="count-input" data-count="t_sausage_sweet_italian" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Birds for Sweet Italian sausage" placeholder="0">
+            <label class="choice-label"><input type="checkbox" data-toggle="t_sausage_sweet_italian_pct"> <span>Sweet Italian (%):</span></label>
+            <input type="number" class="count-input" data-count="t_sausage_sweet_italian_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of birds for Sweet Italian sausage" placeholder="0">
           </div>
           <div class="choice-row is-off">
-            <label class="choice-label"><input type="checkbox" data-toggle="t_sausage_breakfast"> <span>Breakfast</span></label>
-            <input type="number" class="count-input" data-count="t_sausage_breakfast" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Birds for Breakfast sausage" placeholder="0">
+            <label class="choice-label"><input type="checkbox" data-toggle="t_sausage_breakfast_pct"> <span>Breakfast (%):</span></label>
+            <input type="number" class="count-input" data-count="t_sausage_breakfast_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of birds for Breakfast sausage" placeholder="0">
           </div>
           <div class="choice-row is-off">
-            <label class="choice-label"><input type="checkbox" data-toggle="t_sausage_chorizo"> <span>Chorizo</span></label>
-            <input type="number" class="count-input" data-count="t_sausage_chorizo" data-bird-count="1" min="0" step="1" inputmode="numeric" aria-label="Birds for Chorizo sausage" placeholder="0">
+            <label class="choice-label"><input type="checkbox" data-toggle="t_sausage_chorizo_pct"> <span>Chorizo (%):</span></label>
+            <input type="number" class="count-input" data-count="t_sausage_chorizo_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of birds for Chorizo sausage" placeholder="0">
           </div>
         </div>
 
@@ -424,6 +419,6 @@
 
   <!-- config.js is injected at deploy time; config.example.js shows the shape. -->
   <script src="./config.js"></script>
-  <script src="./app.js?v=3" defer></script>
+  <script src="./app.js?v=4" defer></script>
 </body>
 </html>

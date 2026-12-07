@@ -46,18 +46,18 @@
   var BROILER_KEYS = [
     'b_cut_whole', 'b_cut_half', 'b_cut_spatch', 'b_cut_quarter', 'b_cut_full',
     'b_wing_style',
-    'b_deboned_thighs', 'b_deboned_drumsticks',
-    'b_thighs_retail', 'b_thighs_ground', 'b_ground_plain',
-    'b_sausage_hot_italian', 'b_sausage_sweet_italian', 'b_sausage_breakfast',
-    'b_sausage_chorizo', 'b_livers_packaging', 'b_livers_retail_packs',
+    'b_deboned_thighs', 'b_deboned_drumsticks', 'b_thighs_retail',
+    'b_ground_plain_pct', 'b_sausage_hot_italian_pct',
+    'b_sausage_sweet_italian_pct', 'b_sausage_breakfast_pct',
+    'b_sausage_chorizo_pct', 'b_livers_packaging', 'b_livers_retail_packs',
     'b_hearts_packaging', 'b_hearts_retail_packs', 'b_feet', 'b_neck', 'b_stock_bag'
   ];
   var TURKEY_KEYS = [
     't_whole_turkeys', 't_full_cut', 't_breast_pack', 't_bone', 't_skin',
     't_wings_pack', 't_thighs_pack', 't_legs_pack', 't_deboned_thighs',
-    't_deboned_drumsticks', 't_thighs_retail', 't_thighs_ground',
-    't_ground_plain', 't_sausage_hot_italian',
-    't_sausage_sweet_italian', 't_sausage_breakfast', 't_sausage_chorizo',
+    't_deboned_drumsticks', 't_thighs_retail', 't_ground_plain_pct',
+    't_sausage_hot_italian_pct', 't_sausage_sweet_italian_pct',
+    't_sausage_breakfast_pct', 't_sausage_chorizo_pct',
     't_livers_packaging', 't_hearts_packaging', 't_livers_retail_packs',
     't_hearts_retail_packs', 't_feet', 't_neck', 't_giblets'
   ];
@@ -78,15 +78,14 @@
     b_cut_quarter: 'Quarter cut birds',
     b_cut_full: 'Full cut birds',
     b_wing_style: 'Full cut wing style',
-    b_deboned_thighs: 'Thighs deboned (service)',
-    b_thighs_retail: 'Boneless thighs to retail packaging',
-    b_thighs_ground: 'Boneless thighs to ground product',
-    b_deboned_drumsticks: 'Drumsticks deboned (service)',
-    b_ground_plain: 'Plain ground chicken',
-    b_sausage_hot_italian: 'Hot Italian sausage birds',
-    b_sausage_sweet_italian: 'Sweet Italian sausage birds',
-    b_sausage_breakfast: 'Breakfast sausage birds',
-    b_sausage_chorizo: 'Chorizo birds',
+    b_deboned_drumsticks: 'Drumsticks deboned for grinding (birds)',
+    b_deboned_thighs: 'Thighs deboned for grinding (birds)',
+    b_thighs_retail: 'Thighs deboned for retail pack (birds)',
+    b_ground_plain_pct: 'Plain ground chicken (% of birds)',
+    b_sausage_hot_italian_pct: 'Hot Italian sausage (% of birds)',
+    b_sausage_sweet_italian_pct: 'Sweet Italian sausage (% of birds)',
+    b_sausage_breakfast_pct: 'Breakfast sausage (% of birds)',
+    b_sausage_chorizo_pct: 'Chorizo sausage (% of birds)',
     b_livers_packaging: 'Livers packaging',
     b_livers_retail_packs: 'Liver retail packs (1 lb)',
     b_hearts_packaging: 'Hearts packaging',
@@ -102,15 +101,14 @@
     t_wings_pack: 'Wing packs per bird',
     t_thighs_pack: 'Thigh packs per bird',
     t_legs_pack: 'Leg packs per bird',
-    t_deboned_thighs: 'Thighs deboned (service)',
-    t_thighs_retail: 'Boneless thighs to retail packaging',
-    t_thighs_ground: 'Boneless thighs to ground product',
-    t_deboned_drumsticks: 'Drumsticks deboned (service)',
-    t_ground_plain: 'Plain ground turkey',
-    t_sausage_hot_italian: 'Hot Italian sausage birds',
-    t_sausage_sweet_italian: 'Sweet Italian sausage birds',
-    t_sausage_breakfast: 'Breakfast sausage birds',
-    t_sausage_chorizo: 'Chorizo birds',
+    t_deboned_drumsticks: 'Drumsticks deboned for grinding (birds)',
+    t_deboned_thighs: 'Thighs deboned for grinding (birds)',
+    t_thighs_retail: 'Thighs deboned for retail pack (birds)',
+    t_ground_plain_pct: 'Plain ground turkey (% of birds)',
+    t_sausage_hot_italian_pct: 'Hot Italian sausage (% of birds)',
+    t_sausage_sweet_italian_pct: 'Sweet Italian sausage (% of birds)',
+    t_sausage_breakfast_pct: 'Breakfast sausage (% of birds)',
+    t_sausage_chorizo_pct: 'Chorizo sausage (% of birds)',
     t_livers_packaging: 'Livers packaging',
     t_hearts_packaging: 'Hearts packaging',
     t_livers_retail_packs: 'Liver retail packs (1 lb)',
@@ -123,13 +121,15 @@
   var NUMERIC_KEYS = new Set([
     'approx_birds',
     'b_cut_whole', 'b_cut_half', 'b_cut_spatch', 'b_cut_quarter', 'b_cut_full',
-    'b_deboned_thighs', 'b_deboned_drumsticks', 'b_ground_plain',
-    'b_sausage_hot_italian', 'b_sausage_sweet_italian', 'b_sausage_breakfast',
-    'b_sausage_chorizo', 'b_livers_retail_packs', 'b_hearts_retail_packs',
+    'b_deboned_thighs', 'b_deboned_drumsticks', 'b_thighs_retail',
+    'b_ground_plain_pct', 'b_sausage_hot_italian_pct',
+    'b_sausage_sweet_italian_pct', 'b_sausage_breakfast_pct',
+    'b_sausage_chorizo_pct', 'b_livers_retail_packs', 'b_hearts_retail_packs',
     't_whole_turkeys', 't_full_cut', 't_breast_pack', 't_wings_pack',
     't_thighs_pack', 't_legs_pack', 't_deboned_thighs', 't_deboned_drumsticks',
-    't_ground_plain', 't_sausage_hot_italian', 't_sausage_sweet_italian',
-    't_sausage_breakfast', 't_sausage_chorizo', 't_livers_retail_packs',
+    't_thighs_retail', 't_ground_plain_pct', 't_sausage_hot_italian_pct',
+    't_sausage_sweet_italian_pct', 't_sausage_breakfast_pct',
+    't_sausage_chorizo_pct', 't_livers_retail_packs',
     't_hearts_retail_packs'
   ]);
   var PACKAGING_KEYS = new Set([
@@ -664,12 +664,7 @@
       ['b_cut_half', '# Half birds', true],
       ['b_cut_spatch', '# Spatch-cocked birds', true],
       ['b_cut_quarter', '# Quarter cut birds', true],
-      ['b_cut_full', '# Full cut birds (' + (str(effectiveValue('b_wing_style', a)) === 'whole' ? 'whole wings' : 'split wings') + ')', true],
-      ['b_ground_plain', '# Ground chicken birds', true],
-      ['b_sausage_hot_italian', '# Hot Italian sausage birds', true],
-      ['b_sausage_sweet_italian', '# Sweet Italian sausage birds', true],
-      ['b_sausage_breakfast', '# Breakfast sausage birds', true],
-      ['b_sausage_chorizo', '# Chorizo sausage birds', true]
+      ['b_cut_full', '# Full cut birds (' + (str(effectiveValue('b_wing_style', a)) === 'whole' ? 'whole wings' : 'split wings') + ')', true]
     ];
     var sum = 0;
     var items = buckets.map(function (b) {
@@ -680,6 +675,16 @@
     var expected = num(effectiveValue('approx_birds', a));
     var matches = sum === expected;
     var diff = sum - expected;
+    var pctRows = [
+      ['Plain ground chicken', 'b_ground_plain_pct'],
+      ['Hot Italian sausage', 'b_sausage_hot_italian_pct'],
+      ['Sweet Italian sausage', 'b_sausage_sweet_italian_pct'],
+      ['Breakfast sausage', 'b_sausage_breakfast_pct'],
+      ['Chorizo sausage', 'b_sausage_chorizo_pct']
+    ].map(function (p) {
+      return [el('span', { text: p[0] }),
+              el('span', { class: 'count', text: num(effectiveValue(p[1], a)) + '%' })];
+    });
 
     var c = card('CUT INSTRUCTIONS',
       'number of birds for each cut option — follow the list in order',
@@ -691,6 +696,8 @@
             ' (difference ' + (diff > 0 ? '+' : '') + diff + ').'
       }),
       countTable(items),
+      el('h4', { text: 'Ground / sausage — % of birds' }),
+      makeTable(['Product', '% of birds'], pctRows),
       makeTable(['Totals', 'Birds'], [[
         el('strong', { text: 'Total birds across cut instructions' }),
         el('span', { class: 'count', text: String(sum) })
@@ -710,16 +717,21 @@
     var whole = num(effectiveValue('t_whole_turkeys', a));
     var full = num(effectiveValue('t_full_cut', a));
     var other = [
-      ['t_ground_plain', '# Ground turkey birds', false],
-      ['t_sausage_hot_italian', '# Hot Italian sausage birds', false],
-      ['t_sausage_sweet_italian', '# Sweet Italian sausage birds', false],
-      ['t_sausage_breakfast', '# Breakfast sausage birds', false],
-      ['t_sausage_chorizo', '# Chorizo sausage birds', false]
-    ].map(function (b) { return [num(effectiveValue(b[0], a)), b[1], b[2]]; });
+      ['Plain ground turkey', 't_ground_plain_pct'],
+      ['Hot Italian sausage', 't_sausage_hot_italian_pct'],
+      ['Sweet Italian sausage', 't_sausage_sweet_italian_pct'],
+      ['Breakfast sausage', 't_sausage_breakfast_pct'],
+      ['Chorizo sausage', 't_sausage_chorizo_pct']
+    ].map(function (p) {
+      return [el('span', { text: p[0] }),
+              el('span', { class: 'count', text: num(effectiveValue(p[1], a)) + '%' })];
+    });
 
     var c = card('CUT INSTRUCTIONS',
       'number of birds for each cut option — follow the list in order',
-      countTable([[whole, '# Whole turkeys', true], [full, '# Full cut turkeys', true]].concat(other))
+      countTable([[whole, '# Whole turkeys', true], [full, '# Full cut turkeys', true]]),
+      el('h4', { text: 'Ground / sausage — % of birds' }),
+      makeTable(['Product', '% of birds'], other)
     );
     c.classList.add('flow-card');
 
@@ -746,16 +758,14 @@
 
   function buildServices(a, prefix) {
     var keys = prefix === 'b'
-      ? [['b_deboned_thighs', 'Birds with thighs deboned'],
-         ['b_deboned_drumsticks', 'Birds with drumsticks deboned'],
-         ['b_thighs_retail', 'Boneless thighs to retail packaging'],
-         ['b_thighs_ground', 'Boneless thighs to ground product']]
-      : [['t_deboned_thighs', 'Birds with thighs deboned'],
-         ['t_deboned_drumsticks', 'Birds with drumsticks deboned'],
-         ['t_thighs_retail', 'Boneless thighs to retail packaging'],
-         ['t_thighs_ground', 'Boneless thighs to ground product']];
-    return card('Deboning services — not extra birds', 'may overlap the primary buckets',
-      el('p', { class: 'service-note', text: 'These are services applied to birds already counted in the cut instructions above. Do NOT add these counts to the bird total — the same bird can appear in several cut options.' }),
+      ? [['b_deboned_drumsticks', 'Drumsticks deboned (for grinding)'],
+         ['b_deboned_thighs', 'Thighs deboned (for grinding)'],
+         ['b_thighs_retail', 'Thighs deboned (for retail pack)']]
+      : [['t_deboned_drumsticks', 'Drumsticks deboned (for grinding)'],
+         ['t_deboned_thighs', 'Thighs deboned (for grinding)'],
+         ['t_thighs_retail', 'Thighs deboned (for retail pack)']];
+    return card('Deboning services — not extra birds', 'counts are # of birds',
+      el('p', { class: 'service-note', text: 'These are services applied to birds already counted in the cut instructions above. Enter the # of birds for each service. Do NOT add these counts to the bird total — the same bird can appear in several cut options.' }),
       makeTable(['Service', 'Birds'], keys.map(function (k) {
         return [el('span', { text: k[1] }), el('span', { class: 'count', text: String(num(effectiveValue(k[0], a))) })];
       }))

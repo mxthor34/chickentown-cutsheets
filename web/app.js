@@ -24,17 +24,18 @@
 
   // Bird counts, grouped by role. Services are NOT part of the primary total.
   var BROILER_PRIMARY = [
-    'b_cut_whole', 'b_cut_half', 'b_cut_spatch', 'b_cut_quarter', 'b_cut_full',
-    'b_ground_plain',
-    'b_sausage_hot_italian', 'b_sausage_sweet_italian',
-    'b_sausage_breakfast', 'b_sausage_chorizo'
+    'b_cut_whole', 'b_cut_half', 'b_cut_spatch', 'b_cut_quarter', 'b_cut_full'
   ];
   var BROILER_SERVICE = ['b_deboned_thighs', 'b_deboned_drumsticks'];
 
-  var TURKEY_PRIMARY = [
-    't_whole_turkeys', 't_full_cut', 't_ground_plain',
-    't_sausage_hot_italian', 't_sausage_sweet_italian',
-    't_sausage_breakfast', 't_sausage_chorizo'
+  var TURKEY_PRIMARY = ['t_whole_turkeys', 't_full_cut'];
+
+  // Ground/sausage are percentages of the flock, not bird counts.
+  var PCT_KEYS = [
+    'b_ground_plain_pct', 'b_sausage_hot_italian_pct', 'b_sausage_sweet_italian_pct',
+    'b_sausage_breakfast_pct', 'b_sausage_chorizo_pct',
+    't_ground_plain_pct', 't_sausage_hot_italian_pct', 't_sausage_sweet_italian_pct',
+    't_sausage_breakfast_pct', 't_sausage_chorizo_pct'
   ];
   var TURKEY_SERVICE = ['t_deboned_thighs', 't_deboned_drumsticks'];
 
@@ -47,14 +48,12 @@
     'b_feet', 'b_neck', 'b_stock_bag',
     't_feet', 't_neck', 't_giblets'
   ];
-  // Boneless thigh diversion: retail packs vs ground product.
-  var THIGH_SPLIT_KEYS = [
-    'b_thighs_retail', 'b_thighs_ground', 't_thighs_retail', 't_thighs_ground'
-  ];
-  // Every numeric key in the contract (count fields + retail pack fields).
+  // Boneless thighs deboned for retail pack (# of birds).
+  var THIGH_SPLIT_KEYS = ['b_thighs_retail', 't_thighs_retail'];
+  // Every numeric key in the contract (counts, percentages, retail pack fields).
   var NUMBER_KEYS = [].concat(
     BROILER_PRIMARY, BROILER_SERVICE, TURKEY_PRIMARY, TURKEY_SERVICE,
-    THIGH_SPLIT_KEYS,
+    THIGH_SPLIT_KEYS, PCT_KEYS,
     ORGAN_KEYS.map(function (k) { return k + '_retail_packs'; })
   );
 
@@ -290,6 +289,14 @@
       }
     });
 
+    PCT_KEYS.forEach(function (key) {
+      if (key.charAt(0) !== prefix) return;
+      var value = a[key];
+      if (value < 0 || value > 100) {
+        errors.push(key.replace(/_/g, ' ') + ' must be a percentage from 0 to 100.');
+      }
+    });
+
     // At least one bird must be accounted for in the visible species section.
     var birdKeys = speciesState === 'broiler'
       ? BROILER_PRIMARY.concat(BROILER_SERVICE)
@@ -304,6 +311,12 @@
     if (sum !== a.approx_birds) {
       warnings.push('Primary cut birds add up to ' + sum + ' but approx. birds is ' +
         a.approx_birds + '. Please double-check — this is only a warning.');
+    }
+    var pctSum = PCT_KEYS.filter(function (k) { return k.charAt(0) === prefix; })
+      .reduce(function (total, k) { return total + (a[k] || 0); }, 0);
+    if (pctSum > 100) {
+      warnings.push('Ground/sausage percentages add up to ' + pctSum +
+        '% — please double-check, this is only a warning.');
     }
     if (a.custom_labels && !a.custom_label_notes) {
       warnings.push('Custom labels are on but no label notes were entered. Labels must be physically supplied to CPS.');
