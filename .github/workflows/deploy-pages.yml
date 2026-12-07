@@ -1,4 +1,5 @@
 name: Deploy Chickentown cut-sheet apps
+# Deploy both static apps when app files change.
 
 on:
   push:
