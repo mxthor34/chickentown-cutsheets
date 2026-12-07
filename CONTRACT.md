@@ -33,6 +33,8 @@ be selected at once, each with its own bird count.
 | `b_wing_style` | `split` (12-pk split wings) or `whole` (6-pk whole wings), shown next to full-cut birds |
 | `b_deboned_thighs` | Birds whose thighs are deboned |
 | `b_deboned_drumsticks` | Birds whose drumsticks are deboned |
+| `b_thighs_retail` | Boneless thighs designated for retail packaging |
+| `b_thighs_ground` | Boneless thighs designated for ground product |
 | `b_ground_plain` | Birds going to plain ground chicken |
 | `b_sausage_hot_italian` | Birds going to Hot Italian sausage |
 | `b_sausage_sweet_italian` | Birds going to Sweet Italian sausage |
@@ -59,6 +61,8 @@ be selected at once, each with its own bird count.
 | `t_thighs_pack` | `2` or `4` packs per bird |
 | `t_legs_pack` | `2` or `4` packs per bird |
 | `t_deboned_thighs`, `t_deboned_drumsticks` | Birds receiving deboning service |
+| `t_thighs_retail` | Boneless thighs designated for retail packaging |
+| `t_thighs_ground` | Boneless thighs designated for ground product |
 | `t_ground_plain` | Birds going to ground turkey |
 | `t_sausage_hot_italian`, `t_sausage_sweet_italian`, `t_sausage_breakfast`, `t_sausage_chorizo` | Birds per sausage flavor |
 | `t_livers_packaging`, `t_hearts_packaging` | `retail` or `bulk` |

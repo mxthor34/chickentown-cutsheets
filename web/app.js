@@ -47,9 +47,14 @@
     'b_feet', 'b_neck', 'b_stock_bag',
     't_feet', 't_neck', 't_giblets'
   ];
+  // Boneless thigh diversion: retail packs vs ground product.
+  var THIGH_SPLIT_KEYS = [
+    'b_thighs_retail', 'b_thighs_ground', 't_thighs_retail', 't_thighs_ground'
+  ];
   // Every numeric key in the contract (count fields + retail pack fields).
   var NUMBER_KEYS = [].concat(
     BROILER_PRIMARY, BROILER_SERVICE, TURKEY_PRIMARY, TURKEY_SERVICE,
+    THIGH_SPLIT_KEYS,
     ORGAN_KEYS.map(function (k) { return k + '_retail_packs'; })
   );
 

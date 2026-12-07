@@ -46,7 +46,8 @@
   var BROILER_KEYS = [
     'b_cut_whole', 'b_cut_half', 'b_cut_spatch', 'b_cut_quarter', 'b_cut_full',
     'b_wing_style',
-    'b_deboned_thighs', 'b_deboned_drumsticks', 'b_ground_plain',
+    'b_deboned_thighs', 'b_deboned_drumsticks',
+    'b_thighs_retail', 'b_thighs_ground', 'b_ground_plain',
     'b_sausage_hot_italian', 'b_sausage_sweet_italian', 'b_sausage_breakfast',
     'b_sausage_chorizo', 'b_livers_packaging', 'b_livers_retail_packs',
     'b_hearts_packaging', 'b_hearts_retail_packs', 'b_feet', 'b_neck', 'b_stock_bag'
@@ -54,7 +55,8 @@
   var TURKEY_KEYS = [
     't_whole_turkeys', 't_full_cut', 't_breast_pack', 't_bone', 't_skin',
     't_wings_pack', 't_thighs_pack', 't_legs_pack', 't_deboned_thighs',
-    't_deboned_drumsticks', 't_ground_plain', 't_sausage_hot_italian',
+    't_deboned_drumsticks', 't_thighs_retail', 't_thighs_ground',
+    't_ground_plain', 't_sausage_hot_italian',
     't_sausage_sweet_italian', 't_sausage_breakfast', 't_sausage_chorizo',
     't_livers_packaging', 't_hearts_packaging', 't_livers_retail_packs',
     't_hearts_retail_packs', 't_feet', 't_neck', 't_giblets'
@@ -77,6 +79,8 @@
     b_cut_full: 'Full cut birds',
     b_wing_style: 'Full cut wing style',
     b_deboned_thighs: 'Thighs deboned (service)',
+    b_thighs_retail: 'Boneless thighs to retail packaging',
+    b_thighs_ground: 'Boneless thighs to ground product',
     b_deboned_drumsticks: 'Drumsticks deboned (service)',
     b_ground_plain: 'Plain ground chicken',
     b_sausage_hot_italian: 'Hot Italian sausage birds',
@@ -99,6 +103,8 @@
     t_thighs_pack: 'Thigh packs per bird',
     t_legs_pack: 'Leg packs per bird',
     t_deboned_thighs: 'Thighs deboned (service)',
+    t_thighs_retail: 'Boneless thighs to retail packaging',
+    t_thighs_ground: 'Boneless thighs to ground product',
     t_deboned_drumsticks: 'Drumsticks deboned (service)',
     t_ground_plain: 'Plain ground turkey',
     t_sausage_hot_italian: 'Hot Italian sausage birds',
@@ -740,8 +746,14 @@
 
   function buildServices(a, prefix) {
     var keys = prefix === 'b'
-      ? [['b_deboned_thighs', 'Birds with thighs deboned'], ['b_deboned_drumsticks', 'Birds with drumsticks deboned']]
-      : [['t_deboned_thighs', 'Birds with thighs deboned'], ['t_deboned_drumsticks', 'Birds with drumsticks deboned']];
+      ? [['b_deboned_thighs', 'Birds with thighs deboned'],
+         ['b_deboned_drumsticks', 'Birds with drumsticks deboned'],
+         ['b_thighs_retail', 'Boneless thighs to retail packaging'],
+         ['b_thighs_ground', 'Boneless thighs to ground product']]
+      : [['t_deboned_thighs', 'Birds with thighs deboned'],
+         ['t_deboned_drumsticks', 'Birds with drumsticks deboned'],
+         ['t_thighs_retail', 'Boneless thighs to retail packaging'],
+         ['t_thighs_ground', 'Boneless thighs to ground product']];
     return card('Deboning services — not extra birds', 'may overlap the primary buckets',
       el('p', { class: 'service-note', text: 'These are services applied to birds already counted in the cut instructions above. Do NOT add these counts to the bird total — the same bird can appear in several cut options.' }),
       makeTable(['Service', 'Birds'], keys.map(function (k) {
