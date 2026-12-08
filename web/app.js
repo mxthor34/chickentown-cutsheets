@@ -21,6 +21,7 @@
   var STORE_QUEUE = 'rbf_cutsheet_queue_v1';
   var STORE_DRAFT = 'rbf_cutsheet_draft_v1';
   var RETRY_MS = 60000; // retry queued operations every minute
+  var MAX_ATTEMPTS = 5; // after this many failed tries, keep the op but stop retrying
 
   // Bird counts, grouped by role. Services are NOT part of the primary total.
   var BROILER_PRIMARY = [
@@ -544,7 +545,9 @@
     });
     if (!response.ok) {
       var detail = await response.text().catch(function () { return ''; });
-      var err = new Error('Submission failed (' + response.status + ') ' + detail.slice(0, 200));
+      // Raw server bodies go to the console only, never to the user.
+      console.error('Submission failed (HTTP ' + response.status + ')', detail);
+      var err = new Error('Submission failed (HTTP ' + response.status + '). Please try again.');
       // A duplicate farm/date/species is rejected by the DB unique constraint.
       // Mark it so the queue can stop retrying a request that can never work.
       if (response.status === 409 || /23505/.test(detail)) err.duplicate = true;
@@ -567,7 +570,8 @@
     });
     if (!response.ok) {
       var detail = await response.text().catch(function () { return ''; });
-      throw new Error('Edit request failed (' + response.status + ') ' + detail.slice(0, 200));
+      console.error('Edit request failed (HTTP ' + response.status + ')', detail);
+      throw new Error('Edit request failed (HTTP ' + response.status + '). Please try again.');
     }
   }
 
@@ -587,7 +591,8 @@
     // reuse the same id (for edits, this is the edit request's own UUID).
     op.request_id = op.request_id || uuidv4();
     op.created_at = op.created_at || now();
-    op.attempts = 0;
+    // Re-enqueued operations keep their retry count; do not reset it here.
+    if (typeof op.attempts !== 'number') op.attempts = 0;
     queue.push(op);
     saveQueue(queue);
     updateSyncBar();
@@ -620,8 +625,19 @@
     var remaining = [];
     for (var i = 0; i < queue.length; i++) {
       var op = queue[i];
+      // Terminal errors stay in the queue as a record of unsent work, but are
+      // not retried on every tick.
+      if (op.state === 'error') { remaining.push(op); continue; }
       var record = findRecord(op.record_local_id);
-      if (!record) continue; // stale operation, drop it
+      if (!record) {
+        // Never silently drop an orphaned operation. Keep it with an error
+        // state so the work and its payload remain on this device.
+        op.state = 'error';
+        op.reason = 'orphaned';
+        op.last_error = 'The related cut sheet is missing on this device.';
+        remaining.push(op);
+        continue;
+      }
       try {
         if (op.type === 'create') {
           // The client-generated UUID is both the local id and the server id.
@@ -652,6 +668,17 @@
         }
         op.attempts = (op.attempts || 0) + 1;
         op.last_error = String((err && err.message) || err);
+        if (op.attempts >= MAX_ATTEMPTS) {
+          // Keep the operation (and its payload) for the user, but stop
+          // hammering the API with a request that keeps failing.
+          op.state = 'error';
+          op.last_error = 'Gave up after ' + op.attempts + ' attempts: ' + op.last_error;
+          if (op.type === 'edit') {
+            patchRecord(op.record_local_id, { edit_status: 'error', last_error: op.last_error });
+          } else {
+            patchRecord(op.record_local_id, { sync_status: 'error', last_error: op.last_error });
+          }
+        }
         remaining.push(op);
         // Keep everything after the failed operation for the next attempt.
         remaining = remaining.concat(queue.slice(i + 1));
@@ -677,6 +704,8 @@
       var badges = [];
       if (rec.sync_status === 'duplicate') {
         badges.push('<span class="badge badge-wait">Duplicate — not submitted</span>');
+      } else if (rec.sync_status === 'error' || rec.edit_status === 'error') {
+        badges.push('<span class="badge badge-wait">Sync error — saved on this device</span>');
       } else if (rec.sync_status !== 'synced') {
         badges.push('<span class="badge badge-wait">Not submitted yet — queued</span>');
       }
@@ -755,6 +784,11 @@
         queue.forEach(function (op) {
           if (op.record_local_id === record.local_id && op.type === 'create') {
             op.answers = result.answers;
+            // An explicit re-submit clears a terminal error, but the attempt
+            // count is preserved so retries stay capped.
+            op.state = null;
+            op.reason = null;
+            op.last_error = '';
             found = true;
           }
         });

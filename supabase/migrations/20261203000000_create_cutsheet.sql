@@ -95,9 +95,7 @@ for each row execute function public.log_cutsheet_change();
 -- Server-side validation. The public form can be bypassed, so the database
 -- enforces bounds and allowed option values on every insert/update.
 create or replace function public.validate_cutsheet_submission()
-returns trigger
-language plpgsql
-as $$
+returns trigger language plpgsql set search_path = public as $$
 declare k text; v jsonb; n numeric; s text; bird_sum numeric := 0;
 begin
   if new.farm_name is null or length(btrim(new.farm_name)) not between 1 and 100 then
@@ -109,6 +107,9 @@ begin
   if new.species not in ('broiler', 'turkey') then
     raise exception 'Species must be broiler or turkey';
   end if;
+  if new.answers->>'species' is distinct from new.species then
+    raise exception 'Species mismatch between form and answers';
+  end if;
   if new.approx_birds is null or new.approx_birds < 1 or new.approx_birds > 100000 then
     raise exception 'Approx birds must be between 1 and 100000';
   end if;
@@ -116,8 +117,9 @@ begin
      or new.slaughter_date > current_date + 365 then
     raise exception 'Slaughter date is out of range';
   end if;
-  if coalesce(length(new.custom_label_notes), 0) > 500 or coalesce(length(new.notes), 0) > 1000 then
-    raise exception 'Notes exceed maximum length';
+  if coalesce(length(new.custom_label_notes), 0) > 500 or coalesce(length(new.notes), 0) > 1000
+     or length(new.answers::text) > 20000 or jsonb_object_length(new.answers) > 100 then
+    raise exception 'Submission content exceeds maximum size';
   end if;
   for k, v in select key, value from jsonb_each(coalesce(new.answers, '{}'::jsonb)) loop
     if right(k, 4) = '_pct' and jsonb_typeof(v) <> 'number' then
@@ -125,28 +127,20 @@ begin
     end if;
     if jsonb_typeof(v) = 'number' then
       n := v::text::numeric;
-      if n < 0 or n > 100000 then
-        raise exception 'Invalid numeric value for %', k;
-      end if;
-      if right(k, 4) = '_pct' and n > 100 then
-        raise exception 'Percentage must be 0-100 for %', k;
-      end if;
+      if n < 0 or n > 100000 then raise exception 'Invalid numeric value for %', k; end if;
+      if right(k, 4) = '_pct' and n > 100 then raise exception 'Percentage must be 0-100 for %', k; end if;
     elsif jsonb_typeof(v) = 'string' then
       s := v #>> '{}';
-      if length(s) > 500 then
-        raise exception 'Text too long for %', k;
-      end if;
+      if length(s) > 500 then raise exception 'Text too long for %', k; end if;
       if right(k, 10) = '_packaging' and s not in ('bulk', 'retail', 'pet_treat') then
         raise exception 'Invalid packaging option for %', k;
       end if;
-      if k = 'b_wing_style' and s not in ('split', 'whole') then
-        raise exception 'Invalid broiler wing style';
-      end if;
-      if k = 't_bone' and s not in ('bone_in', 'boneless') then
-        raise exception 'Invalid turkey bone option';
-      end if;
-      if k = 't_skin' and s not in ('skin_on', 'skinless') then
-        raise exception 'Invalid turkey skin option';
+      if k = 'b_wing_style' and s not in ('split', 'whole') then raise exception 'Invalid broiler wing style'; end if;
+      if k = 't_bone' and s not in ('bone_in', 'boneless') then raise exception 'Invalid turkey bone option'; end if;
+      if k = 't_skin' and s not in ('skin_on', 'skinless') then raise exception 'Invalid turkey skin option'; end if;
+      if k = 't_breast_pack' and s not in ('1', '2') then raise exception 'Invalid breast pack count'; end if;
+      if k in ('t_wings_pack', 't_thighs_pack', 't_legs_pack') and s not in ('2', '4') then
+        raise exception 'Invalid pack size for %', k;
       end if;
       if k in ('b_feet','b_neck','b_stock_bag','t_feet','t_neck','t_giblets')
          and s not in ('ALL','BULK') and s !~ '^[0-9]+$' then
@@ -160,9 +154,7 @@ begin
   ] loop
     bird_sum := bird_sum + coalesce((new.answers ->> k)::numeric, 0);
   end loop;
-  if bird_sum <= 0 then
-    raise exception 'At least one bird count is required';
-  end if;
+  if bird_sum <= 0 then raise exception 'At least one bird count is required'; end if;
   return new;
 end;
 $$;
@@ -195,10 +187,47 @@ create trigger cutsheet_review_new_client
 before insert on public.cutsheet_submissions
 for each row execute function public.review_new_cutsheet_client();
 
+-- Client-proposed edits are untrusted until a manager approves them, but must
+-- still be bounded on insert to prevent oversized/invalid stored payloads.
+create or replace function public.validate_cutsheet_edit_request()
+returns trigger language plpgsql set search_path = public as $$
+declare k text; v jsonb; n numeric;
+begin
+  if length(new.proposed_answers::text) > 20000 or jsonb_object_length(new.proposed_answers) > 100 then
+    raise exception 'Proposed answers exceed maximum size';
+  end if;
+  if length(coalesce(new.notes, '')) > 1000 then raise exception 'Notes exceed maximum length'; end if;
+  for k, v in select key, value from jsonb_each(new.proposed_answers) loop
+    if right(k, 4) = '_pct' then
+      if jsonb_typeof(v) <> 'number' then raise exception 'Percentage must be a number for %', k; end if;
+      n := v::text::numeric;
+      if n < 0 or n > 100 then raise exception 'Percentage must be 0-100 for %', k; end if;
+    end if;
+  end loop;
+  return new;
+end;
+$$;
+drop trigger if exists cutsheet_edit_request_validation on public.cutsheet_edit_requests;
+create trigger cutsheet_edit_request_validation
+before insert on public.cutsheet_edit_requests
+for each row execute function public.validate_cutsheet_edit_request();
+
+-- Only the manager account may decide on submissions; the dedicated backup
+-- account may read but never approve or reject.
+create or replace function public.is_cps_manager()
+returns boolean language sql stable set search_path = public as $$
+  select coalesce(auth.email(), '') = 'mxthor@chickentownva.com';
+$$;
+create or replace function public.can_read_cps()
+returns boolean language sql stable set search_path = public as $$
+  select public.is_cps_manager() or coalesce(auth.email(), '') = 'rbf.backup@chickentownva.com';
+$$;
+
 -- Manager actions for first-time-farm review.
 create or replace function public.approve_cutsheet_submission(p_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 begin
+  if not public.is_cps_manager() then raise exception 'Not authorized'; end if;
   update public.cutsheet_submissions
     set status = 'submitted', updated_at = now()
     where id = p_id and status = 'pending_review';
@@ -209,6 +238,7 @@ $$;
 create or replace function public.reject_cutsheet_submission(p_id uuid, p_reason text default '')
 returns void language plpgsql security definer set search_path = public as $$
 begin
+  if not public.is_cps_manager() then raise exception 'Not authorized'; end if;
   update public.cutsheet_submissions
     set status = 'rejected', updated_at = now(),
         notes = coalesce(notes, '') || ' | Rejected: ' || coalesce(p_reason, '')
@@ -226,6 +256,7 @@ set search_path = public
 as $$
 declare r public.cutsheet_edit_requests;
 begin
+  if not public.is_cps_manager() then raise exception 'Not authorized'; end if;
   select * into r from public.cutsheet_edit_requests
     where id = p_request_id and status = 'pending' for update;
   if not found then
@@ -247,6 +278,7 @@ security definer
 set search_path = public
 as $$
 begin
+  if not public.is_cps_manager() then raise exception 'Not authorized'; end if;
   update public.cutsheet_edit_requests
     set status = 'rejected', decided_at = now(), decided_by = auth.email(),
         decision_notes = coalesce(p_reason, '')
@@ -283,12 +315,12 @@ create policy "client request edit" on public.cutsheet_edit_requests
 
 drop policy if exists "staff read cutsheet" on public.cutsheet_submissions;
 create policy "staff read cutsheet" on public.cutsheet_submissions
-  for select to authenticated using (true);
+  for select to authenticated using (public.can_read_cps());
 
 drop policy if exists "staff read edit requests" on public.cutsheet_edit_requests;
 create policy "staff read edit requests" on public.cutsheet_edit_requests
-  for select to authenticated using (true);
+  for select to authenticated using (public.can_read_cps());
 
 drop policy if exists "staff read cutsheet audit" on public.cutsheet_audit;
 create policy "staff read cutsheet audit" on public.cutsheet_audit
-  for select to authenticated using (true);
+  for select to authenticated using (public.can_read_cps());

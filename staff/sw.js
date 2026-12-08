@@ -9,7 +9,8 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'rbf-staff-shell-v27';
+var CACHE_PREFIX = 'rbf-staff-shell-';
+var CACHE_VERSION = CACHE_PREFIX + 'v28';
 var APP_SHELL = [
   './',
   './index.html',
@@ -32,7 +33,8 @@ self.addEventListener('activate', function (event) {
     caches.keys()
       .then(function (keys) {
         return Promise.all(keys.filter(function (key) {
-          return key !== CACHE_VERSION;
+          // Only remove our own old versions, never another app's caches.
+          return key !== CACHE_VERSION && key.indexOf(CACHE_PREFIX) === 0;
         }).map(function (key) { return caches.delete(key); }));
       })
       .then(function () { return self.clients.claim(); })

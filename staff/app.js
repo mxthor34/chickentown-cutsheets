@@ -29,6 +29,7 @@
   var state = {
     submissions: [],      // all cut sheets fetched from the REST endpoint
     editRequests: [],     // pending edit requests
+    pendingBySubmission: new Map(), // submission id -> pending edit count (per refresh)
     selectedFarm: '',     // '' means "All farms"
     current: null,        // submission currently open in detail view
     view: 'list'          // list | detail | edits
@@ -463,10 +464,20 @@
   }
 
   function signOut(message) {
+    // Best effort: end the server-side session before dropping the local one.
+    // Fire the request, but never let a network failure block sign-out.
+    var token = storeGet(TOKEN_KEY);
+    if (token && SUPABASE_URL) {
+      try {
+        apiFetch(SUPABASE_URL + '/auth/v1/logout', { method: 'POST' })
+          .catch(function () { /* logout is best effort only */ });
+      } catch (e) { /* ignore — local sign-out still proceeds */ }
+    }
     storeRemove(TOKEN_KEY);
     storeRemove(EMAIL_KEY);
     state.submissions = [];
     state.editRequests = [];
+    state.pendingBySubmission = new Map();
     state.selectedFarm = '';
     state.current = null;
     els.appScreen.classList.add('hidden');
@@ -501,8 +512,9 @@
         if (handleAuth !== false && res.status === 401) {
           signOut('Session expired — please sign in again.');
         }
-        var msg = data && (data.message || data.msg || data.error_description || data.error);
-        throw new Error(typeof msg === 'string' && msg ? msg : 'Request failed (HTTP ' + res.status + ').');
+        // Raw Supabase bodies are diagnostic detail: log them, never display them.
+        console.error('Supabase request failed (HTTP ' + res.status + ')', data);
+        throw new Error('Request failed (HTTP ' + res.status + '). Please try again.');
       }
       return data;
     });
@@ -553,6 +565,7 @@
         hideInline(els.editsError);
         renderEditBadge();
       }
+      buildPendingCounts();
       renderList();
       if (state.view === 'edits') renderEdits();
       if (state.view === 'detail') renderDetail();
@@ -659,11 +672,19 @@
     }
     return 'all dates';
   }
+  // Built once per refresh, so the list view does not scan every edit request
+  // for every row.
+  function buildPendingCounts() {
+    var counts = new Map();
+    state.editRequests.forEach(function (r) {
+      var key = String(requestSubmissionId(r));
+      counts.set(key, (counts.get(key) || 0) + 1);
+    });
+    state.pendingBySubmission = counts;
+  }
   function pendingCount(submission) {
     if (submission.id == null) return 0;
-    return state.editRequests.filter(function (r) {
-      return String(requestSubmissionId(r)) === String(submission.id);
-    }).length;
+    return state.pendingBySubmission.get(String(submission.id)) || 0;
   }
   function filteredSubmissions() {
     var mode = els.period.value;

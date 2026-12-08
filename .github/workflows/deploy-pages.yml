@@ -5,6 +5,7 @@ on:
   push:
     branches: [main, master]
     paths:
+      - 'index.html'
       - 'web/**'
       - 'staff/**'
       - '.github/workflows/**'
@@ -12,12 +13,11 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
+# Let an in-progress deployment finish; a newer run will deploy after it.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -25,21 +25,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      - name: Generate runtime configs from repository secrets
+      - name: Stage deploy site and generate runtime configs from repository secrets
+        env:
+          SUPABASE_URL: ${{ secrets.CUTSHEET_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.CUTSHEET_SUPABASE_ANON_KEY }}
         run: |
-          mkdir -p cut-sheet
-          cp -R web/. cut-sheet/
-          for dir in cut-sheet staff; do
-            printf "window.RBF_CUTSHEET_CONFIG = { SUPABASE_URL: '%s', SUPABASE_ANON_KEY: '%s' };\n" \
-              '${{ secrets.CUTSHEET_SUPABASE_URL }}' '${{ secrets.CUTSHEET_SUPABASE_ANON_KEY }}' > "$dir/config.js"
+          # Only publish the two apps and the landing page — never SQL, tests or docs.
+          site="_site"
+          rm -rf "$site"
+          mkdir -p "$site/cut-sheet" "$site/staff"
+          if [ -f index.html ]; then cp index.html "$site/index.html"; fi
+          cp -R web/. "$site/cut-sheet/"
+          cp -R staff/. "$site/staff/"
+          for dir in "$site/cut-sheet" "$site/staff"; do
+            jq -nc --arg url "$SUPABASE_URL" --arg key "$SUPABASE_ANON_KEY" \
+              '{ SUPABASE_URL: $url, SUPABASE_ANON_KEY: $key }' \
+              | sed 's/^/window.RBF_CUTSHEET_CONFIG = /; s/$/;/' > "$dir/config.js"
           done
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

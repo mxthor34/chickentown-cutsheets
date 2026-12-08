@@ -20,7 +20,7 @@ the version control/backup.
   pending-edit approvals behind a manager login)
 - `supabase/migrations/` — tables, RLS policies, audit trigger, approve/reject RPCs
 - `tests/` — contract and logic checks
-- `.github/workflows/deploy-pages.yml` — deploys both apps from the repo root
+- `.github/workflows/deploy-pages.yml` — stages and deploys only the two apps (never SQL, tests or docs)
 
 Both apps are served from the same GitHub Pages site:
 `/cut-sheet/` for clients, `/staff/` for staff.

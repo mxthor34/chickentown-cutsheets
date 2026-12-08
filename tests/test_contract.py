@@ -45,7 +45,7 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(form.count("(+$2.50 per bird)"), 2)
         self.assertEqual(form.count('<p class="help small debone-hint"># Birds</p>'), 6)
         css = read("web/styles.css")
-        self.assertIn('href="./styles.css?v=24"', form)
+        self.assertIn('href="./styles.css?v=26"', form)
         self.assertIn(".help.small.debone-hint", css)
         self.assertIn("padding-right: 11px", css)
 
@@ -153,6 +153,10 @@ class ContractTests(unittest.TestCase):
         self.assertIn("enable row level security", self.schema)
         self.assertIn("for insert to anon", self.schema)
         self.assertIn("for select to authenticated", self.schema)
+        for guard in ("public.is_cps_manager()", "public.can_read_cps()",
+                      "validate_cutsheet_edit_request", "Invalid pack size for %",
+                      "Not authorized"):
+            self.assertIn(guard, self.schema)
 
 
 if __name__ == "__main__":
