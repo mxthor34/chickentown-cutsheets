@@ -85,6 +85,7 @@ class ContractTests(unittest.TestCase):
             self.assertIn(price, form)
             self.assertIn(price, self.staff)
         self.assertIn("% of each organ by option", self.staff)
+        self.assertNotIn("Legacy instruction", self.staff)
 
     def test_schema_has_tables_triggers_and_rls(self):
         for obj in ("cutsheet_submissions", "cutsheet_edit_requests", "cutsheet_audit",

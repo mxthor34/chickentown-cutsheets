@@ -67,7 +67,7 @@ be selected at once, each with its own bird count.
 Bone-part percentages describe how each part (feet, necks, backs) is split between the
 priced options, including the $0 “Do not want back” option. Older submissions may
 still carry b_feet / b_neck / b_stock_bag or t_feet / t_neck / t_giblets with an
-`ALL`/`BULK`/pack-count value; the staff view shows those as a legacy instruction.
+`ALL`/`BULK`/pack-count value, but those legacy fields are no longer displayed.
 
 ## Turkey keys (`t_` prefix)
 
@@ -138,8 +138,8 @@ so staff know how many packs to expect.
 
 Organs and bone parts use the same percentage menu: each priced option (plus
 `Do not want back` at $0) gets a `0-100` share of that organ or part. Older
-submissions may still carry organ packaging/pack counts or bone-part
-ALL/BULK/pack-count instructions; the staff view shows them as legacy notes.
+organ packaging/pack counts and bone-part ALL/BULK/pack-count fields are no
+longer displayed in the staff view.
 
 ## REST contract
 

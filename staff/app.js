@@ -93,10 +93,6 @@
   var BONE_PART_TITLES = {
     feet: 'Feet', neck: 'Necks', backs: 'Backs'
   };
-  var LEGACY_BONE_KEYS = {
-    feet: 'feet', neck: 'neck', backs: 'stock_bag'
-  };
-
   var ORGAN_OPTIONS = {
     b_livers: [
       ['b_livers_bulk_pct', '$2 per 10-lb bag'],
@@ -915,14 +911,6 @@
       var total = ORGAN_OPTIONS[group].reduce(function (sum, option) {
         return sum + num(effectiveValue(option[0], a));
       }, 0);
-      // Older submissions used a packaging mode plus a pack count.
-      var legacyKey = group + '_packaging';
-      if (total === 0 && hasOwn(a, legacyKey)) {
-        var packsKey = group + '_packs';
-        var legacyText = formatPackaging(a[legacyKey]) +
-          (num(effectiveValue(packsKey, a)) > 0 ? ' — ' + num(effectiveValue(packsKey, a)) + ' pack(s)' : '');
-        rows.push([el('span', { text: 'Legacy instruction' }), el('span', { text: legacyText })]);
-      }
       return el('div', { class: 'subcard' },
         el('h4', { text: ORGAN_TITLES[organ] + ' — ' + total + '% allocated' }),
         makeTable(['Option', '% of organ'], rows));
@@ -945,12 +933,6 @@
       var total = BONE_OPTIONS[group].reduce(function (sum, option) {
         return sum + num(effectiveValue(option[0], a));
       }, 0);
-      // Older submissions used a single ALL/BULK/pack-count instruction.
-      var legacyKey = prefix + '_' + (prefix === 't' && part === 'backs' ? 'giblets' : LEGACY_BONE_KEYS[part]);
-      if (total === 0 && hasOwn(a, legacyKey)) {
-        rows.push([el('span', { text: 'Legacy instruction' }),
-                   el('span', { text: formatBonePart(a[legacyKey]) })]);
-      }
       return el('div', { class: 'subcard' },
         el('h4', { text: BONE_PART_TITLES[part] + ' — ' + total + '% allocated' }),
         makeTable(['Option', '% of part'], rows));
