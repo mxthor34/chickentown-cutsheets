@@ -116,6 +116,8 @@ class ContractTests(unittest.TestCase):
         for key in ("t_feet_pet_treat_pct", "t_neck_pet_treat_pct", "t_backs_pet_meal_pct"):
             self.assertNotIn(key, form)
             self.assertNotIn(key, self.staff)
+        self.assertNotIn('data-toggle="t_backs_retail_pct"> <span>$2 per 3-5-lb retail pack / stock bag', form)
+        self.assertNotIn("['t_backs_retail_pct', '$2 per 3-5-lb retail pack / stock bag']", self.staff)
         for price in ("$2 per ~30-lb lined bulk box", "$4 per 4-oz dehydrated pet treat pack",
                       "$2 per 3-5-lb retail pack / stock bag", "$5 per 1-lb ground pet meal",
                       "$4 per quart bone broth production", "Do not want back ($0)"):

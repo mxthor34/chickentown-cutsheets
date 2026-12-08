@@ -101,7 +101,7 @@ still carry b_feet / b_neck / b_stock_bag or t_feet / t_neck / t_giblets with an
 | `t_neck_bulk_pct` | % of necks for $2 per ~30-lb lined bulk box (0-100) |
 | `t_neck_no_back_pct` | % of necks for Do not want back ($0) (0-100) |
 | `t_neck_broth_pct` | % of necks for $4 per quart bone broth production (0-100) |
-| `t_backs_retail_pct` | % of backs for $2 per 3-5-lb retail pack / stock bag (0-100) |
+| `t_backs_retail_pct` | % of backs for $2 per 3-5-lb retail pack (0-100) |
 | `t_backs_bulk_pct` | % of backs for $2 per ~30-lb lined bulk box (0-100) |
 | `t_backs_broth_pct` | % of backs for $4 per quart bone broth production (0-100) |
 | `t_backs_no_back_pct` | % of backs for Do not want back ($0) (0-100) |
