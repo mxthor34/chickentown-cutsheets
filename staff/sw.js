@@ -9,7 +9,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'rbf-staff-shell-v19';
+var CACHE_VERSION = 'rbf-staff-shell-v20';
 var APP_SHELL = [
   './',
   './index.html',
