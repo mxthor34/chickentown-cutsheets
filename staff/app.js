@@ -719,14 +719,12 @@
 
     var flow = turkey ? buildTurkeyFlow(a) : buildBroilerFlow(a);
     var content = [
-      card('Cut sheet summary', null, el('dl', { class: 'kv' },
-        kv('Farm', s.farm),
-        kv('Slaughter date', s.date || '—'),
-        kv('Species', speciesLabel(s.species)),
-        kv('Approx birds', String(num(a.approx_birds))),
-        kv('Status', s.status),
-        kv('Contact phone', str(a.contact_phone) || '—')
-      )),
+      card('Cut sheet summary', null,
+        makeTable(
+          ['Farm', 'Slaughter date', 'Species', 'Approx birds', 'Status', 'Contact phone'],
+          [[s.farm, s.date || '—', speciesLabel(s.species),
+            String(num(a.approx_birds)), s.status, str(a.contact_phone) || '—']]
+        )),
       flow,
       buildServices(a, turkey ? 't' : 'b'),
       buildOrgans(a, turkey ? 't' : 'b'),

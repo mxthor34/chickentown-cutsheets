@@ -72,6 +72,7 @@ class ContractTests(unittest.TestCase):
         self.assertIn("reject_cutsheet_edit", self.staff)
         self.assertIn("All farms", read("staff/index.html"))
         self.assertIn("CUT INSTRUCTIONS", self.staff.upper())
+        self.assertIn("['Farm', 'Slaughter date', 'Species', 'Approx birds', 'Status', 'Contact phone']", self.staff)
         for header in ("DEBONE (# Birds)", "DEBONE (# Pieces)",
                        "# PIECES (For Grinding)", "# PIECES (For Retail Packs)"):
             self.assertIn(header, self.staff)
