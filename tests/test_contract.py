@@ -74,6 +74,7 @@ class ContractTests(unittest.TestCase):
         self.assertIn("CUT INSTRUCTIONS", self.staff.upper())
         self.assertIn("# PIECES BONE-IN", self.staff)
         self.assertIn("# PIECES BONELESS", self.staff)
+        self.assertLess(self.staff.index("# PIECES BONELESS"), self.staff.index("# PIECES BONE-IN"))
 
     def test_bone_part_percentage_options(self):
         form = read("web/index.html")
