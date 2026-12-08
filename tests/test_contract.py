@@ -43,6 +43,7 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(form.count("(+$1.00 per bird)"), 3)
         self.assertEqual(form.count("(+$5.00 per bird)"), 1)
         self.assertEqual(form.count("(+$2.50 per bird)"), 2)
+        self.assertEqual(form.count('<p class="help small debone-hint"># Birds</p>'), 6)
 
     def test_whole_leg_option(self):
         form = read("web/index.html")

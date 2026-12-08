@@ -157,6 +157,7 @@ body {
 
 .req { color: var(--error-line); }
 .field-hint { margin: 4px 0 0; color: var(--muted); font-size: 0.85rem; }
+.debone-hint { margin: -4px 0 0; text-align: right; }
 
 input[type="text"],
 input[type="tel"],
