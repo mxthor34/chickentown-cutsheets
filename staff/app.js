@@ -777,18 +777,32 @@
   }
 
   function buildServices(a, prefix) {
-    var keys = prefix === 'b'
-      ? [['b_deboned_drumsticks', 'Drumsticks deboned (for grinding)'],
-         ['b_deboned_thighs', 'Thighs deboned (for grinding)'],
-         ['b_thighs_retail', 'Thighs deboned (for retail pack)']]
-      : [['t_deboned_drumsticks', 'Drumsticks deboned (for grinding)'],
-         ['t_deboned_thighs', 'Thighs deboned (for grinding)'],
-         ['t_thighs_retail', 'Thighs deboned (for retail pack)']];
-    return card('Deboning services — not extra birds', 'counts are # of birds',
-      el('p', { class: 'service-note', text: 'These are services applied to birds already counted in the cut instructions above. Enter the # of birds for each service. Do NOT add these counts to the bird total — the same bird can appear in several cut options.' }),
-      makeTable(['Service', 'Birds'], keys.map(function (k) {
-        return [el('span', { text: k[1] }), el('span', { class: 'count', text: String(num(effectiveValue(k[0], a))) })];
-      }))
+    var full = num(effectiveValue((prefix === 'b' ? 'b_cut_full' : 't_full_cut'), a));
+    var drumGrind = num(effectiveValue(prefix + '_deboned_drumsticks', a));
+    var thighGrind = num(effectiveValue(prefix + '_deboned_thighs', a));
+    var thighRetail = num(effectiveValue(prefix + '_thighs_retail', a));
+
+    // Two pieces per bird; bone-in is the remaining full-cut birds deboned elsewhere.
+    var boneInDrums = Math.max(0, full - drumGrind) * 2;
+    var boneInThighs = Math.max(0, full - thighGrind - thighRetail) * 2;
+
+    var names = prefix === 'b'
+      ? ['Drumsticks deboned (for grinding)', 'Thighs deboned (for grinding)', 'Thighs deboned (for retail pack)']
+      : ['Drumsticks deboned (for grinding)', 'Thighs deboned (for grinding)', 'Thighs deboned (for retail pack)'];
+    var rows = [
+      [names[0], drumGrind, boneInDrums, drumGrind * 2],
+      [names[1], thighGrind, boneInThighs, thighGrind * 2],
+      [names[2], thighRetail, boneInThighs, thighRetail * 2]
+    ];
+    return card('Deboning services — not extra birds', 'bird counts and derived piece counts',
+      el('p', { class: 'service-note', text: 'These services apply to birds already counted in the cut instructions above — do NOT add these bird counts to the bird total. Each bird yields 2 pieces: bone-in = (full-cut birds − deboned birds) × 2; boneless = deboned birds × 2. Thigh bone-in combines both grinding and retail selections.' }),
+      makeTable(['Service', '# Birds', '# PIECES BONE-IN', '# PIECES BONELESS'],
+        rows.map(function (r) {
+          return [el('span', { text: r[0] }),
+                  el('span', { class: 'count', text: String(r[1]) }),
+                  el('span', { class: 'count', text: String(r[2]) }),
+                  el('span', { class: 'count', text: String(r[3]) })];
+        }))
     );
   }
 

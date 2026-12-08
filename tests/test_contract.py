@@ -53,6 +53,8 @@ class ContractTests(unittest.TestCase):
         self.assertIn("reject_cutsheet_edit", self.staff)
         self.assertIn("All farms", read("staff/index.html"))
         self.assertIn("CUT INSTRUCTIONS", self.staff.upper())
+        self.assertIn("# PIECES BONE-IN", self.staff)
+        self.assertIn("# PIECES BONELESS", self.staff)
 
     def test_schema_has_tables_triggers_and_rls(self):
         for obj in ("cutsheet_submissions", "cutsheet_edit_requests", "cutsheet_audit",
