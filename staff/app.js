@@ -735,7 +735,6 @@
             String(num(a.approx_birds)), s.status, str(a.contact_phone) || '—']]
         )),
       flow,
-      buildServices(a, turkey ? 't' : 'b'),
       buildOrgans(a, turkey ? 't' : 'b'),
       buildBoneParts(a, turkey ? 't' : 'b'),
       buildLabelsAndNotes(a)
@@ -816,6 +815,7 @@
             ' (difference ' + (diff > 0 ? '+' : '') + diff + ').'
       }),
       countTable(items),
+      deboningBlocks(a, 'b'),
       el('h4', { text: 'Ground / sausage — % of birds' }),
       makeTable(['Product', '% of birds'], pctRows),
       makeTable(['Totals', 'Birds'], [[
@@ -850,6 +850,7 @@
     var c = card('CUT INSTRUCTIONS',
       'number of birds for each cut option — follow the list in order',
       countTable([[whole, '# Whole turkeys', true], [full, '# Full cut turkeys', true]]),
+      deboningBlocks(a, 't'),
       el('h4', { text: 'Ground / sausage — % of birds' }),
       makeTable(['Product', '% of birds'], other)
     );
@@ -876,7 +877,7 @@
     return c;
   }
 
-  function buildServices(a, prefix) {
+  function deboningBlocks(a, prefix) {
     var full = num(effectiveValue((prefix === 'b' ? 'b_cut_full' : 't_full_cut'), a));
     var drumGrind = num(effectiveValue(prefix + '_deboned_drumsticks', a));
     var thighGrind = num(effectiveValue(prefix + '_deboned_thighs', a));
@@ -893,7 +894,8 @@
       ['THIGHS', Math.max(0, full - thighDeboned) * 2],
       ['DRUMSTICKS', Math.max(0, full - drumGrind) * 2]
     ];
-    return card('Deboning services — not extra birds', 'bird counts and derived piece counts',
+    return [
+      el('h4', { text: 'Deboning services' }),
       el('p', { class: 'service-note', text: 'These services apply to birds already counted in the cut instructions above — do NOT add these bird counts to the bird total. Each deboned bird yields 2 pieces; DEBONE (# Pieces) is split between grinding and retail packs. Thigh bird counts combine both grinding and retail selections; drumsticks are deboned for grinding only.' }),
       makeTable(['Part', 'DEBONE (# Birds)', 'DEBONE (# Pieces)', '# PIECES (For Grinding)', '# PIECES (For Retail Packs)'],
         rows.map(function (r) {
@@ -908,7 +910,7 @@
           return [el('strong', { text: r[0] }),
                   el('span', { class: 'count', text: String(r[1]) })];
         }))
-    );
+    ];
   }
 
   function buildOrgans(a, prefix) {
