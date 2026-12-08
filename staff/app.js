@@ -78,7 +78,6 @@
       ['t_neck_no_back_pct', 'Do not want back ($0)']
     ],
     t_backs: [
-      ['t_backs_retail_pct', '$2 per 3-5-lb retail pack'],
       ['t_backs_bulk_pct', '$2 per ~30-lb lined bulk box'],
       ['t_backs_broth_pct', '$4 per quart bone broth production'],
       ['t_backs_no_back_pct', 'Do not want back ($0)']
