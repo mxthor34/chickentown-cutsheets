@@ -64,6 +64,11 @@ class ContractTests(unittest.TestCase):
     def test_approx_birds_has_no_hint_text(self):
         self.assertNotIn("Whole number, 0 or more", read("web/index.html"))
 
+    def test_broiler_hints_removed(self):
+        form = read("web/index.html")
+        self.assertNotIn("bulk back boxes", form)
+        self.assertNotIn("Shown on the staff cut sheet next to the full cut bird count.", form)
+
     def test_option_lists_have_commas_between_entries(self):
         # A missing comma makes two adjacent option arrays parse as indexing.
         for source in (self.web, self.staff):
