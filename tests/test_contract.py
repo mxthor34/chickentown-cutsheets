@@ -56,6 +56,18 @@ class ContractTests(unittest.TestCase):
         self.assertIn("# PIECES BONE-IN", self.staff)
         self.assertIn("# PIECES BONELESS", self.staff)
 
+    def test_bone_part_percentage_options(self):
+        form = read("web/index.html")
+        for key in ("b_feet_retail_pct", "b_neck_pet_treat_pct", "b_backs_broth_pct",
+                    "t_feet_bulk_pct", "t_neck_no_back_pct", "t_backs_pet_meal_pct"):
+            self.assertIn('data-count="' + key + '"', form)
+        for price in ("$2 per ~30-lb lined bulk box", "$4 per 4-oz dehydrated pet treat pack",
+                      "$2 per 3-5-lb retail pack / stock bag", "$5 per 1-lb ground pet meal",
+                      "$4 per quart bone broth production", "Do not want back ($0)"):
+            self.assertIn(price, form)
+            self.assertIn(price, self.staff)
+        self.assertIn("right(k, 4) = '_pct' and jsonb_typeof(v) <> 'number'", self.schema)
+
     def test_schema_has_tables_triggers_and_rls(self):
         for obj in ("cutsheet_submissions", "cutsheet_edit_requests", "cutsheet_audit",
                     "log_cutsheet_change", "approve_cutsheet_edit", "reject_cutsheet_edit"):

@@ -221,23 +221,76 @@
 
         <h3>Bone parts</h3>
         <p class="help">
-          For each part enter <strong>ALL</strong> (pack each individually), <strong>BULK</strong>
-          (remaining bones to a no-charge bulk box — left blank on paper), or a whole number of packs.
+          For each part, tick the options you want and enter the <strong>% of that part</strong> for each one
+          (aim for 100% in total per part). &ldquo;Do not want back&rdquo; ($0) means the farm declines the part.
         </p>
-        <div class="field-grid">
-          <div class="field">
-            <label for="b_feet">Feet</label>
-            <input type="text" id="b_feet" class="bone-input" inputmode="text" placeholder="ALL, BULK, or a number">
+        <fieldset class="subcard">
+          <legend>Feet</legend>
+          <div class="choice-grid">
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_feet_retail_pct"> <span>$2 per 1-lb retail pack (%):</span></label>
+              <input type="number" class="count-input" data-count="b_feet_retail_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of feet for $2 per 1-lb retail pack" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_feet_bulk_pct"> <span>$2 per ~30-lb lined bulk box (%):</span></label>
+              <input type="number" class="count-input" data-count="b_feet_bulk_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of feet for $2 per ~30-lb lined bulk box" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_feet_pet_treat_pct"> <span>$4 per 4-oz dehydrated pet treat pack (%):</span></label>
+              <input type="number" class="count-input" data-count="b_feet_pet_treat_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of feet for $4 per 4-oz dehydrated pet treat pack" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_feet_no_back_pct"> <span>Do not want back ($0) (%):</span></label>
+              <input type="number" class="count-input" data-count="b_feet_no_back_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of feet for Do not want back ($0)" placeholder="0">
+            </div>
           </div>
-          <div class="field">
-            <label for="b_neck">Neck</label>
-            <input type="text" id="b_neck" class="bone-input" inputmode="text" placeholder="ALL, BULK, or a number">
+        </fieldset>
+        <fieldset class="subcard">
+          <legend>Necks</legend>
+          <div class="choice-grid">
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_neck_retail_pct"> <span>$2 per 1-lb retail pack (%):</span></label>
+              <input type="number" class="count-input" data-count="b_neck_retail_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of necks for $2 per 1-lb retail pack" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_neck_bulk_pct"> <span>$2 per ~30-lb lined bulk box (%):</span></label>
+              <input type="number" class="count-input" data-count="b_neck_bulk_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of necks for $2 per ~30-lb lined bulk box" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_neck_pet_treat_pct"> <span>$4 per 4-oz dehydrated pet treat pack (%):</span></label>
+              <input type="number" class="count-input" data-count="b_neck_pet_treat_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of necks for $4 per 4-oz dehydrated pet treat pack" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_neck_no_back_pct"> <span>Do not want back ($0) (%):</span></label>
+              <input type="number" class="count-input" data-count="b_neck_no_back_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of necks for Do not want back ($0)" placeholder="0">
+            </div>
           </div>
-          <div class="field">
-            <label for="b_stock_bag">Stock bag</label>
-            <input type="text" id="b_stock_bag" class="bone-input" inputmode="text" placeholder="ALL, BULK, or a number">
+        </fieldset>
+        <fieldset class="subcard">
+          <legend>Backs</legend>
+          <div class="choice-grid">
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_backs_retail_pct"> <span>$2 per 3-5-lb retail pack / stock bag (%):</span></label>
+              <input type="number" class="count-input" data-count="b_backs_retail_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of backs for $2 per 3-5-lb retail pack / stock bag" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_backs_bulk_pct"> <span>$2 per ~30-lb lined bulk box (%):</span></label>
+              <input type="number" class="count-input" data-count="b_backs_bulk_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of backs for $2 per ~30-lb lined bulk box" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_backs_pet_meal_pct"> <span>$5 per 1-lb ground pet meal (%):</span></label>
+              <input type="number" class="count-input" data-count="b_backs_pet_meal_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of backs for $5 per 1-lb ground pet meal" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_backs_broth_pct"> <span>$4 per quart bone broth production (%):</span></label>
+              <input type="number" class="count-input" data-count="b_backs_broth_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of backs for $4 per quart bone broth production" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_backs_no_back_pct"> <span>Do not want back ($0) (%):</span></label>
+              <input type="number" class="count-input" data-count="b_backs_no_back_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of backs for Do not want back ($0)" placeholder="0">
+            </div>
           </div>
-        </div>
+        </fieldset>
       </section>
 
       <!-- ================= Turkey keys (t_*) ================= -->
@@ -380,23 +433,76 @@
 
         <h3>Bone parts</h3>
         <p class="help">
-          For each part enter <strong>ALL</strong> (pack each individually), <strong>BULK</strong>
-          (remaining bones to a no-charge bulk box — left blank on paper), or a whole number of packs.
+          For each part, tick the options you want and enter the <strong>% of that part</strong> for each one
+          (aim for 100% in total per part). &ldquo;Do not want back&rdquo; ($0) means the farm declines the part.
         </p>
-        <div class="field-grid">
-          <div class="field">
-            <label for="t_feet">Feet</label>
-            <input type="text" id="t_feet" class="bone-input" inputmode="text" placeholder="ALL, BULK, or a number">
+        <fieldset class="subcard">
+          <legend>Feet</legend>
+          <div class="choice-grid">
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_feet_retail_pct"> <span>$2 per 1-lb retail pack (%):</span></label>
+              <input type="number" class="count-input" data-count="t_feet_retail_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of feet for $2 per 1-lb retail pack" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_feet_bulk_pct"> <span>$2 per ~30-lb lined bulk box (%):</span></label>
+              <input type="number" class="count-input" data-count="t_feet_bulk_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of feet for $2 per ~30-lb lined bulk box" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_feet_pet_treat_pct"> <span>$4 per 4-oz dehydrated pet treat pack (%):</span></label>
+              <input type="number" class="count-input" data-count="t_feet_pet_treat_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of feet for $4 per 4-oz dehydrated pet treat pack" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_feet_no_back_pct"> <span>Do not want back ($0) (%):</span></label>
+              <input type="number" class="count-input" data-count="t_feet_no_back_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of feet for Do not want back ($0)" placeholder="0">
+            </div>
           </div>
-          <div class="field">
-            <label for="t_neck">Neck</label>
-            <input type="text" id="t_neck" class="bone-input" inputmode="text" placeholder="ALL, BULK, or a number">
+        </fieldset>
+        <fieldset class="subcard">
+          <legend>Necks</legend>
+          <div class="choice-grid">
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_neck_retail_pct"> <span>$2 per 1-lb retail pack (%):</span></label>
+              <input type="number" class="count-input" data-count="t_neck_retail_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of necks for $2 per 1-lb retail pack" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_neck_bulk_pct"> <span>$2 per ~30-lb lined bulk box (%):</span></label>
+              <input type="number" class="count-input" data-count="t_neck_bulk_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of necks for $2 per ~30-lb lined bulk box" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_neck_pet_treat_pct"> <span>$4 per 4-oz dehydrated pet treat pack (%):</span></label>
+              <input type="number" class="count-input" data-count="t_neck_pet_treat_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of necks for $4 per 4-oz dehydrated pet treat pack" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_neck_no_back_pct"> <span>Do not want back ($0) (%):</span></label>
+              <input type="number" class="count-input" data-count="t_neck_no_back_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of necks for Do not want back ($0)" placeholder="0">
+            </div>
           </div>
-          <div class="field">
-            <label for="t_giblets">Giblets</label>
-            <input type="text" id="t_giblets" class="bone-input" inputmode="text" placeholder="ALL, BULK, or a number">
+        </fieldset>
+        <fieldset class="subcard">
+          <legend>Backs</legend>
+          <div class="choice-grid">
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_backs_retail_pct"> <span>$2 per 3-5-lb retail pack / stock bag (%):</span></label>
+              <input type="number" class="count-input" data-count="t_backs_retail_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of backs for $2 per 3-5-lb retail pack / stock bag" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_backs_bulk_pct"> <span>$2 per ~30-lb lined bulk box (%):</span></label>
+              <input type="number" class="count-input" data-count="t_backs_bulk_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of backs for $2 per ~30-lb lined bulk box" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_backs_pet_meal_pct"> <span>$5 per 1-lb ground pet meal (%):</span></label>
+              <input type="number" class="count-input" data-count="t_backs_pet_meal_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of backs for $5 per 1-lb ground pet meal" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_backs_broth_pct"> <span>$4 per quart bone broth production (%):</span></label>
+              <input type="number" class="count-input" data-count="t_backs_broth_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of backs for $4 per quart bone broth production" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_backs_no_back_pct"> <span>Do not want back ($0) (%):</span></label>
+              <input type="number" class="count-input" data-count="t_backs_no_back_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of backs for Do not want back ($0)" placeholder="0">
+            </div>
           </div>
-        </div>
+        </fieldset>
       </section>
 
       <!-- Non-blocking warning + blocking validation errors. -->
@@ -423,6 +529,6 @@
 
   <!-- config.js is injected at deploy time; config.example.js shows the shape. -->
   <script src="./config.js"></script>
-  <script src="./app.js?v=5" defer></script>
+  <script src="./app.js?v=6" defer></script>
 </body>
 </html>

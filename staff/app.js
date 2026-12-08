@@ -43,6 +43,56 @@
     'farm_name', 'contact_phone', 'slaughter_date', 'species', 'approx_birds',
     'custom_labels', 'custom_label_notes', 'notes'
   ];
+  var BONE_OPTIONS = {
+    b_feet: [
+      ['b_feet_retail_pct', '$2 per 1-lb retail pack'],
+      ['b_feet_bulk_pct', '$2 per ~30-lb lined bulk box'],
+      ['b_feet_pet_treat_pct', '$4 per 4-oz dehydrated pet treat pack'],
+      ['b_feet_no_back_pct', 'Do not want back ($0)']
+    ],
+    b_neck: [
+      ['b_neck_retail_pct', '$2 per 1-lb retail pack'],
+      ['b_neck_bulk_pct', '$2 per ~30-lb lined bulk box'],
+      ['b_neck_pet_treat_pct', '$4 per 4-oz dehydrated pet treat pack'],
+      ['b_neck_no_back_pct', 'Do not want back ($0)']
+    ],
+    b_backs: [
+      ['b_backs_retail_pct', '$2 per 3-5-lb retail pack / stock bag'],
+      ['b_backs_bulk_pct', '$2 per ~30-lb lined bulk box'],
+      ['b_backs_pet_meal_pct', '$5 per 1-lb ground pet meal'],
+      ['b_backs_broth_pct', '$4 per quart bone broth production'],
+      ['b_backs_no_back_pct', 'Do not want back ($0)']
+    ],
+    t_feet: [
+      ['t_feet_retail_pct', '$2 per 1-lb retail pack'],
+      ['t_feet_bulk_pct', '$2 per ~30-lb lined bulk box'],
+      ['t_feet_pet_treat_pct', '$4 per 4-oz dehydrated pet treat pack'],
+      ['t_feet_no_back_pct', 'Do not want back ($0)']
+    ],
+    t_neck: [
+      ['t_neck_retail_pct', '$2 per 1-lb retail pack'],
+      ['t_neck_bulk_pct', '$2 per ~30-lb lined bulk box'],
+      ['t_neck_pet_treat_pct', '$4 per 4-oz dehydrated pet treat pack'],
+      ['t_neck_no_back_pct', 'Do not want back ($0)']
+    ],
+    t_backs: [
+      ['t_backs_retail_pct', '$2 per 3-5-lb retail pack / stock bag'],
+      ['t_backs_bulk_pct', '$2 per ~30-lb lined bulk box'],
+      ['t_backs_pet_meal_pct', '$5 per 1-lb ground pet meal'],
+      ['t_backs_broth_pct', '$4 per quart bone broth production'],
+      ['t_backs_no_back_pct', 'Do not want back ($0)']
+    ]
+  };
+  var BONE_PCT_KEYS = Object.keys(BONE_OPTIONS).reduce(function (all, group) {
+    return all.concat(BONE_OPTIONS[group].map(function (option) { return option[0]; }));
+  }, []);
+  var BONE_PART_TITLES = {
+    feet: 'Feet', neck: 'Necks', backs: 'Backs'
+  };
+  var LEGACY_BONE_KEYS = {
+    feet: 'feet', neck: 'neck', backs: 'stock_bag'
+  };
+
   var BROILER_KEYS = [
     'b_cut_whole', 'b_cut_half', 'b_cut_spatch', 'b_cut_quarter', 'b_cut_full',
     'b_wing_style',
@@ -61,7 +111,7 @@
     't_livers_packaging', 't_hearts_packaging', 't_livers_packs',
     't_hearts_packs', 't_feet', 't_neck', 't_giblets'
   ];
-  var KEY_ORDER = COMMON_KEYS.concat(BROILER_KEYS, TURKEY_KEYS);
+  var KEY_ORDER = COMMON_KEYS.concat(BROILER_KEYS, TURKEY_KEYS, BONE_PCT_KEYS);
 
   var KEY_LABELS = {
     farm_name: 'Farm name',
@@ -117,6 +167,11 @@
     t_neck: 'Necks',
     t_giblets: 'Giblets'
   };
+  Object.keys(BONE_OPTIONS).forEach(function (group) {
+    BONE_OPTIONS[group].forEach(function (option) {
+      KEY_LABELS[option[0]] = BONE_PART_TITLES[group.slice(2)] + ' — ' + option[1];
+    });
+  });
 
   var NUMERIC_KEYS = new Set([
     'approx_birds',
@@ -132,6 +187,7 @@
     't_sausage_chorizo_pct', 't_livers_packs',
     't_hearts_packs'
   ]);
+  BONE_PCT_KEYS.forEach(function (key) { NUMERIC_KEYS.add(key); });
   var PACKAGING_KEYS = new Set([
     'b_livers_packaging', 'b_hearts_packaging', 't_livers_packaging', 't_hearts_packaging'
   ]);
@@ -832,14 +888,30 @@
   }
 
   function buildBoneParts(a, prefix) {
-    var keys = prefix === 'b'
-      ? [['b_feet', 'Feet'], ['b_neck', 'Necks'], ['b_stock_bag', 'Stock bags']]
-      : [['t_feet', 'Feet'], ['t_neck', 'Necks'], ['t_giblets', 'Giblets']];
-    return card('Bone parts / by-products', 'packing instruction',
-      makeTable(['Part', 'Instruction'], keys.map(function (k) {
-        return [el('strong', { text: k[1] }), displayValue(k[0], effectiveValue(k[0], a))];
-      })),
-      el('p', { class: 'legend', text: 'ALL = pack each individually · BULK (blank on paper) = remaining bones to no-charge bulk boxes · a number = that many packs.' })
+    var blocks = Object.keys(BONE_OPTIONS).filter(function (group) {
+      return group.charAt(0) === prefix;
+    }).map(function (group) {
+      var part = group.slice(2);
+      var rows = BONE_OPTIONS[group].map(function (option) {
+        return [el('span', { text: option[1] }),
+                el('span', { class: 'count', text: num(effectiveValue(option[0], a)) + '%' })];
+      });
+      var total = BONE_OPTIONS[group].reduce(function (sum, option) {
+        return sum + num(effectiveValue(option[0], a));
+      }, 0);
+      // Older submissions used a single ALL/BULK/pack-count instruction.
+      var legacyKey = prefix + '_' + (prefix === 't' && part === 'backs' ? 'giblets' : LEGACY_BONE_KEYS[part]);
+      if (total === 0 && hasOwn(a, legacyKey)) {
+        rows.push([el('span', { text: 'Legacy instruction' }),
+                   el('span', { text: formatBonePart(a[legacyKey]) })]);
+      }
+      return el('div', { class: 'subcard' },
+        el('h4', { text: BONE_PART_TITLES[part] + ' — ' + total + '% allocated' }),
+        makeTable(['Option', '% of part'], rows));
+    });
+    return card('Bone parts / by-products', '% of each part by option',
+      blocks,
+      el('p', { class: 'legend', text: 'Percentages are the share of each part assigned to that option. “Do not want back” ($0) means the farm declines the part.' })
     );
   }
 

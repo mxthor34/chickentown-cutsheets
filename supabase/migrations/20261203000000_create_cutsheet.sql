@@ -120,6 +120,9 @@ begin
     raise exception 'Notes exceed maximum length';
   end if;
   for k, v in select key, value from jsonb_each(coalesce(new.answers, '{}'::jsonb)) loop
+    if right(k, 4) = '_pct' and jsonb_typeof(v) <> 'number' then
+      raise exception 'Percentage must be a number for %', k;
+    end if;
     if jsonb_typeof(v) = 'number' then
       n := v::text::numeric;
       if n < 0 or n > 100000 then

@@ -43,17 +43,57 @@
   var ORGAN_KEYS = [
     'b_livers', 'b_hearts', 't_livers', 't_hearts'
   ];
-  // Bone parts accept ALL, BULK, or a numeric pack count.
-  var BONE_KEYS = [
-    'b_feet', 'b_neck', 'b_stock_bag',
-    't_feet', 't_neck', 't_giblets'
-  ];
+  // Bone parts: each option is a % of that part (sausage-style), including
+  // the $0 "Do not want back" option.
+  var BONE_OPTIONS = {
+    b_feet: [
+      ['b_feet_retail_pct', '$2 per 1-lb retail pack'],
+      ['b_feet_bulk_pct', '$2 per ~30-lb lined bulk box'],
+      ['b_feet_pet_treat_pct', '$4 per 4-oz dehydrated pet treat pack'],
+      ['b_feet_no_back_pct', 'Do not want back ($0)']
+    ],
+    b_neck: [
+      ['b_neck_retail_pct', '$2 per 1-lb retail pack'],
+      ['b_neck_bulk_pct', '$2 per ~30-lb lined bulk box'],
+      ['b_neck_pet_treat_pct', '$4 per 4-oz dehydrated pet treat pack'],
+      ['b_neck_no_back_pct', 'Do not want back ($0)']
+    ],
+    b_backs: [
+      ['b_backs_retail_pct', '$2 per 3-5-lb retail pack / stock bag'],
+      ['b_backs_bulk_pct', '$2 per ~30-lb lined bulk box'],
+      ['b_backs_pet_meal_pct', '$5 per 1-lb ground pet meal'],
+      ['b_backs_broth_pct', '$4 per quart bone broth production'],
+      ['b_backs_no_back_pct', 'Do not want back ($0)']
+    ],
+    t_feet: [
+      ['t_feet_retail_pct', '$2 per 1-lb retail pack'],
+      ['t_feet_bulk_pct', '$2 per ~30-lb lined bulk box'],
+      ['t_feet_pet_treat_pct', '$4 per 4-oz dehydrated pet treat pack'],
+      ['t_feet_no_back_pct', 'Do not want back ($0)']
+    ],
+    t_neck: [
+      ['t_neck_retail_pct', '$2 per 1-lb retail pack'],
+      ['t_neck_bulk_pct', '$2 per ~30-lb lined bulk box'],
+      ['t_neck_pet_treat_pct', '$4 per 4-oz dehydrated pet treat pack'],
+      ['t_neck_no_back_pct', 'Do not want back ($0)']
+    ],
+    t_backs: [
+      ['t_backs_retail_pct', '$2 per 3-5-lb retail pack / stock bag'],
+      ['t_backs_bulk_pct', '$2 per ~30-lb lined bulk box'],
+      ['t_backs_pet_meal_pct', '$5 per 1-lb ground pet meal'],
+      ['t_backs_broth_pct', '$4 per quart bone broth production'],
+      ['t_backs_no_back_pct', 'Do not want back ($0)']
+    ]
+  };
+  var BONE_PCT_KEYS = Object.keys(BONE_OPTIONS).reduce(function (all, group) {
+    return all.concat(BONE_OPTIONS[group].map(function (option) { return option[0]; }));
+  }, []);
   // Boneless thighs deboned for retail pack (# of birds).
   var THIGH_SPLIT_KEYS = ['b_thighs_retail', 't_thighs_retail'];
   // Every numeric key in the contract (counts, percentages, retail pack fields).
   var NUMBER_KEYS = [].concat(
     BROILER_PRIMARY, BROILER_SERVICE, TURKEY_PRIMARY, TURKEY_SERVICE,
-    THIGH_SPLIT_KEYS, PCT_KEYS,
+    THIGH_SPLIT_KEYS, PCT_KEYS, BONE_PCT_KEYS,
     ORGAN_KEYS.map(function (k) { return k + '_packs'; })
   );
 
@@ -170,7 +210,7 @@
     };
     NUMBER_KEYS.forEach(function (key) { a[key] = 0; });
     ORGAN_KEYS.forEach(function (key) { a[key + '_packaging'] = 'bulk'; });
-    BONE_KEYS.forEach(function (key) { a[key] = 'BULK'; });
+    BONE_PCT_KEYS.forEach(function (key) { a[key] = 0; });
 
     // Broiler full-cut wing style and turkey full-cut option defaults.
     a.b_wing_style = 'split';
@@ -211,14 +251,6 @@
       var checked = document.querySelector('input[name="' + key + '_packaging"]:checked');
       var mode = checked && checked.value ? checked.value : 'bulk';
       a[key + '_packaging'] = mode;
-    });
-
-    // Bone parts: ALL / BULK as strings, a number as an integer.
-    BONE_KEYS.forEach(function (key) {
-      if (key.charAt(0) !== prefix) return;
-      var raw = el(key).value.trim().toUpperCase();
-      if (raw === '') { a[key] = 'BULK'; return; }
-      a[key] = /^\d+$/.test(raw) ? parseInt(raw, 10) : raw;
     });
 
     // Broiler full-cut wing styles (split 12-pk or whole 6-pk).
@@ -280,15 +312,7 @@
       }
     });
 
-    BONE_KEYS.forEach(function (key) {
-      if (key.charAt(0) !== prefix) return;
-      var raw = el(key).value.trim().toUpperCase();
-      if (raw && !/^(ALL|BULK|\d+)$/.test(raw)) {
-        errors.push(key.replace('_', ' ') + ' must be ALL, BULK, or a whole number.');
-      }
-    });
-
-    PCT_KEYS.forEach(function (key) {
+    PCT_KEYS.concat(BONE_PCT_KEYS).forEach(function (key) {
       if (key.charAt(0) !== prefix) return;
       var value = a[key];
       if (value < 0 || value > 100) {
@@ -317,6 +341,16 @@
       warnings.push('Ground/sausage percentages add up to ' + pctSum +
         '% — please double-check, this is only a warning.');
     }
+    Object.keys(BONE_OPTIONS).forEach(function (group) {
+      if (group.charAt(0) !== prefix) return;
+      var partSum = BONE_OPTIONS[group].reduce(function (total, option) {
+        return total + (a[option[0]] || 0);
+      }, 0);
+      if (partSum > 100) {
+        warnings.push(group.slice(2) + ' percentages add up to ' + partSum +
+          '% — please double-check, this is only a warning.');
+      }
+    });
     if (a.custom_labels && !a.custom_label_notes) {
       warnings.push('Custom labels are on but no label notes were entered. Labels must be physically supplied to CPS.');
     }
@@ -424,10 +458,6 @@
       var radio = document.querySelector('input[name="' + key + '_packaging"][value="' + wanted + '"]');
       if (radio) radio.checked = true;
       el(key + '_packs').value = a[key + '_packs'] > 0 ? String(a[key + '_packs']) : '';
-    });
-
-    BONE_KEYS.forEach(function (key) {
-      el(key).value = a[key] == null ? '' : String(a[key]).toUpperCase();
     });
 
     setSelect('b_wing_style', a.b_wing_style === 'whole' ? 'whole' : 'split');
