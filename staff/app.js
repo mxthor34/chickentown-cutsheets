@@ -900,8 +900,7 @@
         boneInRows.map(function (r) {
           return [el('strong', { text: r[0] }),
                   el('span', { class: 'count', text: String(r[1]) })];
-        })),
-      el('p', { class: 'legend', text: '# PIECES BONE-IN = (full-cut birds − debone birds) × 2, never below zero.' })
+        }))
     );
   }
 
