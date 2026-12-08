@@ -300,6 +300,20 @@
   function str(value) {
     return value == null ? '' : String(value);
   }
+  // Slaughter date -> processing lot code in YYDDD form (2026-12-07 -> 6341).
+  function julianLot(dateText) {
+    var parts = str(dateText).split('-');
+    if (parts.length !== 3) return '—';
+    var year = Number(parts[0]);
+    var month = Number(parts[1]);
+    var day = Number(parts[2]);
+    var utc = Date.UTC(year, month - 1, day);
+    var parsed = new Date(utc);
+    if (!year || !month || !day || parsed.getUTCFullYear() !== year ||
+        parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) return '—';
+    var dayOfYear = Math.floor((utc - Date.UTC(year, 0, 0)) / 86400000);
+    return String(year % 100).padStart(2, '0') + String(dayOfYear).padStart(3, '0');
+  }
   function hasOwn(obj, key) {
     return Object.prototype.hasOwnProperty.call(obj || {}, key);
   }
@@ -721,8 +735,8 @@
     var content = [
       card('Cut sheet summary', null,
         makeTable(
-          ['Farm', 'Slaughter date', 'Species', 'Approx birds', 'Status', 'Contact phone'],
-          [[s.farm, s.date || '—', speciesLabel(s.species),
+          ['Farm', 'LOT #', 'Slaughter date', 'Species', 'Approx birds', 'Status', 'Contact phone'],
+          [[s.farm, julianLot(s.date), s.date || '—', speciesLabel(s.species),
             String(num(a.approx_birds)), s.status, str(a.contact_phone) || '—']]
         )),
       flow,
