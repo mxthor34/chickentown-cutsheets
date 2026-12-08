@@ -102,6 +102,7 @@ class ContractTests(unittest.TestCase):
         self.assertIn("# PIECES BONE-IN", self.staff)
         self.assertIn("Math.max(0, full - thighDeboned) * 2", self.staff)
         self.assertIn("Math.max(0, full - drumGrind) * 2", self.staff)
+        self.assertIn("['WHOLE LEGS', wholeLeg * 2]", self.staff)
         self.assertIn("deboningBlocks(a, 'b')", self.staff)
         self.assertIn("deboningBlocks(a, 't')", self.staff)
         self.assertNotIn("buildServices(", self.staff)

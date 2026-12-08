@@ -888,6 +888,7 @@
     var thighGrind = num(effectiveValue(prefix + '_deboned_thighs', a));
     var thighRetail = num(effectiveValue(prefix + '_thighs_retail', a));
     var thighDeboned = thighGrind + thighRetail;
+    var wholeLeg = num(effectiveValue('b_whole_leg', a));
 
     // Each deboned bird yields 2 boneless pieces, split by destination.
     var rows = [
@@ -899,6 +900,7 @@
       ['THIGHS', Math.max(0, full - thighDeboned) * 2],
       ['DRUMSTICKS', Math.max(0, full - drumGrind) * 2]
     ];
+    if (prefix === 'b') boneInRows.push(['WHOLE LEGS', wholeLeg * 2]);
     return [
       el('h4', { text: 'Deboning services' }),
       el('p', { class: 'service-note', text: 'These services apply to birds already counted in the cut instructions above — do NOT add these bird counts to the bird total. Each deboned bird yields 2 pieces; DEBONE (# Pieces) is split between grinding and retail packs. Thigh bird counts combine both grinding and retail selections; drumsticks are deboned for grinding only.' }),
