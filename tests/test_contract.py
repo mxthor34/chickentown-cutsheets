@@ -68,6 +68,7 @@ class ContractTests(unittest.TestCase):
         form = read("web/index.html")
         self.assertNotIn("bulk back boxes", form)
         self.assertNotIn("Shown on the staff cut sheet next to the full cut bird count.", form)
+        self.assertLess(form.index("Quarter cut: 2 leg-quarter packs"), form.index("Wings for full cut birds"))
 
     def test_option_lists_have_commas_between_entries(self):
         # A missing comma makes two adjacent option arrays parse as indexing.
