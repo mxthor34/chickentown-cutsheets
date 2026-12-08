@@ -59,7 +59,9 @@ class ContractTests(unittest.TestCase):
     def test_bone_part_percentage_options(self):
         form = read("web/index.html")
         for key in ("b_feet_retail_pct", "b_neck_pet_treat_pct", "b_backs_broth_pct",
-                    "t_feet_bulk_pct", "t_neck_no_back_pct", "t_backs_pet_meal_pct"):
+                    "t_feet_bulk_pct", "t_neck_no_back_pct", "t_backs_pet_meal_pct",
+                    "b_feet_broth_pct", "b_neck_broth_pct",
+                    "t_feet_broth_pct", "t_neck_broth_pct"):
             self.assertIn('data-count="' + key + '"', form)
         for price in ("$2 per ~30-lb lined bulk box", "$4 per 4-oz dehydrated pet treat pack",
                       "$2 per 3-5-lb retail pack / stock bag", "$5 per 1-lb ground pet meal",

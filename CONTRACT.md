@@ -51,10 +51,12 @@ be selected at once, each with its own bird count.
 | `b_feet_bulk_pct` | % of feet for $2 per ~30-lb lined bulk box (0-100) |
 | `b_feet_pet_treat_pct` | % of feet for $4 per 4-oz dehydrated pet treat pack (0-100) |
 | `b_feet_no_back_pct` | % of feet for Do not want back ($0) (0-100) |
+| `b_feet_broth_pct` | % of feet for $4 per quart bone broth production (0-100) |
 | `b_neck_retail_pct` | % of necks for $2 per 1-lb retail pack (0-100) |
 | `b_neck_bulk_pct` | % of necks for $2 per ~30-lb lined bulk box (0-100) |
 | `b_neck_pet_treat_pct` | % of necks for $4 per 4-oz dehydrated pet treat pack (0-100) |
 | `b_neck_no_back_pct` | % of necks for Do not want back ($0) (0-100) |
+| `b_neck_broth_pct` | % of necks for $4 per quart bone broth production (0-100) |
 | `b_backs_retail_pct` | % of backs for $2 per 3-5-lb retail pack / stock bag (0-100) |
 | `b_backs_bulk_pct` | % of backs for $2 per ~30-lb lined bulk box (0-100) |
 | `b_backs_pet_meal_pct` | % of backs for $5 per 1-lb ground pet meal (0-100) |
@@ -96,10 +98,12 @@ still carry b_feet / b_neck / b_stock_bag or t_feet / t_neck / t_giblets with an
 | `t_feet_bulk_pct` | % of feet for $2 per ~30-lb lined bulk box (0-100) |
 | `t_feet_pet_treat_pct` | % of feet for $4 per 4-oz dehydrated pet treat pack (0-100) |
 | `t_feet_no_back_pct` | % of feet for Do not want back ($0) (0-100) |
+| `t_feet_broth_pct` | % of feet for $4 per quart bone broth production (0-100) |
 | `t_neck_retail_pct` | % of necks for $2 per 1-lb retail pack (0-100) |
 | `t_neck_bulk_pct` | % of necks for $2 per ~30-lb lined bulk box (0-100) |
 | `t_neck_pet_treat_pct` | % of necks for $4 per 4-oz dehydrated pet treat pack (0-100) |
 | `t_neck_no_back_pct` | % of necks for Do not want back ($0) (0-100) |
+| `t_neck_broth_pct` | % of necks for $4 per quart bone broth production (0-100) |
 | `t_backs_retail_pct` | % of backs for $2 per 3-5-lb retail pack / stock bag (0-100) |
 | `t_backs_bulk_pct` | % of backs for $2 per ~30-lb lined bulk box (0-100) |
 | `t_backs_pet_meal_pct` | % of backs for $5 per 1-lb ground pet meal (0-100) |
