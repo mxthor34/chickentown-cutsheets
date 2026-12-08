@@ -76,14 +76,14 @@
       ['b_feet_retail_pct', '$2 per 1-lb retail pack'],
       ['b_feet_bulk_pct', '$2 per ~30-lb lined bulk box'],
       ['b_feet_pet_treat_pct', '$4 per 4-oz dehydrated pet treat pack'],
-      ['b_feet_broth_pct', '$4 per quart bone broth production']
+      ['b_feet_broth_pct', '$4 per quart bone broth production'],
       ['b_feet_no_back_pct', 'Do not want back ($0)']
     ],
     b_neck: [
       ['b_neck_retail_pct', '$2 per 1-lb retail pack'],
       ['b_neck_bulk_pct', '$2 per ~30-lb lined bulk box'],
       ['b_neck_pet_treat_pct', '$4 per 4-oz dehydrated pet treat pack'],
-      ['b_neck_broth_pct', '$4 per quart bone broth production']
+      ['b_neck_broth_pct', '$4 per quart bone broth production'],
       ['b_neck_no_back_pct', 'Do not want back ($0)']
     ],
     b_backs: [
@@ -97,14 +97,14 @@
       ['t_feet_retail_pct', '$2 per 1-lb retail pack'],
       ['t_feet_bulk_pct', '$2 per ~30-lb lined bulk box'],
       ['t_feet_pet_treat_pct', '$4 per 4-oz dehydrated pet treat pack'],
-      ['t_feet_broth_pct', '$4 per quart bone broth production']
+      ['t_feet_broth_pct', '$4 per quart bone broth production'],
       ['t_feet_no_back_pct', 'Do not want back ($0)']
     ],
     t_neck: [
       ['t_neck_retail_pct', '$2 per 1-lb retail pack'],
       ['t_neck_bulk_pct', '$2 per ~30-lb lined bulk box'],
       ['t_neck_pet_treat_pct', '$4 per 4-oz dehydrated pet treat pack'],
-      ['t_neck_broth_pct', '$4 per quart bone broth production']
+      ['t_neck_broth_pct', '$4 per quart bone broth production'],
       ['t_neck_no_back_pct', 'Do not want back ($0)']
     ],
     t_backs: [

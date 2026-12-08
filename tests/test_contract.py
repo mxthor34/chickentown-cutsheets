@@ -38,6 +38,11 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(missing_web, [], "web/app.js missing keys: %s" % missing_web)
         self.assertEqual(missing_staff, [], "staff/app.js missing keys: %s" % missing_staff)
 
+    def test_option_lists_have_commas_between_entries(self):
+        # A missing comma makes two adjacent option arrays parse as indexing.
+        for source in (self.web, self.staff):
+            self.assertIsNone(re.search(r"\]\n\s+\['[bt]_", source))
+
     def test_web_posts_plain_inserts_without_prefer(self):
         self.assertIn("/rest/v1/cutsheet_submissions", self.web)
         self.assertIn("/rest/v1/cutsheet_edit_requests", self.web)
