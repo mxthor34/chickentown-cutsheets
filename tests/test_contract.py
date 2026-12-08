@@ -68,6 +68,17 @@ class ContractTests(unittest.TestCase):
             self.assertIn(price, self.staff)
         self.assertIn("right(k, 4) = '_pct' and jsonb_typeof(v) <> 'number'", self.schema)
 
+    def test_organ_percentage_options(self):
+        form = read("web/index.html")
+        for key in ("b_livers_bulk_pct", "b_hearts_no_back_pct",
+                    "t_livers_pet_treat_pct", "t_hearts_retail_pct"):
+            self.assertIn('data-count="' + key + '"', form)
+        for price in ("$2 per 10-lb bag", "$2 per 1-lb retail-ready pack",
+                      "$4 per 4-oz dehydrated pack", "Do not want back ($0)"):
+            self.assertIn(price, form)
+            self.assertIn(price, self.staff)
+        self.assertIn("% of each organ by option", self.staff)
+
     def test_schema_has_tables_triggers_and_rls(self):
         for obj in ("cutsheet_submissions", "cutsheet_edit_requests", "cutsheet_audit",
                     "log_cutsheet_change", "approve_cutsheet_edit", "reject_cutsheet_edit"):

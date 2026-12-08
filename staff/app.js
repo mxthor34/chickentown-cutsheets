@@ -93,6 +93,37 @@
     feet: 'feet', neck: 'neck', backs: 'stock_bag'
   };
 
+  var ORGAN_OPTIONS = {
+    b_livers: [
+      ['b_livers_bulk_pct', '$2 per 10-lb bag'],
+      ['b_livers_retail_pct', '$2 per 1-lb retail-ready pack'],
+      ['b_livers_pet_treat_pct', '$4 per 4-oz dehydrated pack'],
+      ['b_livers_no_back_pct', 'Do not want back ($0)']
+    ],
+    b_hearts: [
+      ['b_hearts_bulk_pct', '$2 per 10-lb bag'],
+      ['b_hearts_retail_pct', '$2 per 1-lb retail-ready pack'],
+      ['b_hearts_pet_treat_pct', '$4 per 4-oz dehydrated pack'],
+      ['b_hearts_no_back_pct', 'Do not want back ($0)']
+    ],
+    t_livers: [
+      ['t_livers_bulk_pct', '$2 per 10-lb bag'],
+      ['t_livers_retail_pct', '$2 per 1-lb retail-ready pack'],
+      ['t_livers_pet_treat_pct', '$4 per 4-oz dehydrated pack'],
+      ['t_livers_no_back_pct', 'Do not want back ($0)']
+    ],
+    t_hearts: [
+      ['t_hearts_bulk_pct', '$2 per 10-lb bag'],
+      ['t_hearts_retail_pct', '$2 per 1-lb retail-ready pack'],
+      ['t_hearts_pet_treat_pct', '$4 per 4-oz dehydrated pack'],
+      ['t_hearts_no_back_pct', 'Do not want back ($0)']
+    ]
+  };
+  var ORGAN_PCT_KEYS = Object.keys(ORGAN_OPTIONS).reduce(function (all, group) {
+    return all.concat(ORGAN_OPTIONS[group].map(function (option) { return option[0]; }));
+  }, []);
+  var ORGAN_TITLES = { livers: 'Livers', hearts: 'Hearts' };
+
   var BROILER_KEYS = [
     'b_cut_whole', 'b_cut_half', 'b_cut_spatch', 'b_cut_quarter', 'b_cut_full',
     'b_wing_style',
@@ -111,7 +142,7 @@
     't_livers_packaging', 't_hearts_packaging', 't_livers_packs',
     't_hearts_packs', 't_feet', 't_neck', 't_giblets'
   ];
-  var KEY_ORDER = COMMON_KEYS.concat(BROILER_KEYS, TURKEY_KEYS, BONE_PCT_KEYS);
+  var KEY_ORDER = COMMON_KEYS.concat(BROILER_KEYS, TURKEY_KEYS, BONE_PCT_KEYS, ORGAN_PCT_KEYS);
 
   var KEY_LABELS = {
     farm_name: 'Farm name',
@@ -172,6 +203,11 @@
       KEY_LABELS[option[0]] = BONE_PART_TITLES[group.slice(2)] + ' — ' + option[1];
     });
   });
+  Object.keys(ORGAN_OPTIONS).forEach(function (group) {
+    ORGAN_OPTIONS[group].forEach(function (option) {
+      KEY_LABELS[option[0]] = ORGAN_TITLES[group.slice(2)] + ' — ' + option[1];
+    });
+  });
 
   var NUMERIC_KEYS = new Set([
     'approx_birds',
@@ -188,6 +224,7 @@
     't_hearts_packs'
   ]);
   BONE_PCT_KEYS.forEach(function (key) { NUMERIC_KEYS.add(key); });
+  ORGAN_PCT_KEYS.forEach(function (key) { NUMERIC_KEYS.add(key); });
   var PACKAGING_KEYS = new Set([
     'b_livers_packaging', 'b_hearts_packaging', 't_livers_packaging', 't_hearts_packaging'
   ]);
@@ -863,27 +900,32 @@
   }
 
   function buildOrgans(a, prefix) {
-    var options = {
-      bulk: '$2 per 10-lb bag',
-      retail: '$2 per 1-lb retail-ready pack',
-      pet_treat: '$4 per 4-oz dehydrated pet treat pack'
-    };
-    var items = [
-      { label: 'Livers', pkg: prefix + '_livers_packaging', packs: prefix + '_livers_packs' },
-      { label: 'Hearts', pkg: prefix + '_hearts_packaging', packs: prefix + '_hearts_packs' }
-    ];
-    var rows = items.map(function (item) {
-      var packaging = str(effectiveValue(item.pkg, a)).toLowerCase();
-      var mode = options[packaging] ? packaging : 'bulk';
-      return [
-        el('strong', { text: item.label }),
-        el('span', { text: options[mode] }),
-        el('span', { class: 'count', text: String(num(effectiveValue(item.packs, a))) })
-      ];
+    var blocks = Object.keys(ORGAN_OPTIONS).filter(function (group) {
+      return group.charAt(0) === prefix;
+    }).map(function (group) {
+      var organ = group.slice(2);
+      var rows = ORGAN_OPTIONS[group].map(function (option) {
+        return [el('span', { text: option[1] }),
+                el('span', { class: 'count', text: num(effectiveValue(option[0], a)) + '%' })];
+      });
+      var total = ORGAN_OPTIONS[group].reduce(function (sum, option) {
+        return sum + num(effectiveValue(option[0], a));
+      }, 0);
+      // Older submissions used a packaging mode plus a pack count.
+      var legacyKey = group + '_packaging';
+      if (total === 0 && hasOwn(a, legacyKey)) {
+        var packsKey = group + '_packs';
+        var legacyText = formatPackaging(a[legacyKey]) +
+          (num(effectiveValue(packsKey, a)) > 0 ? ' — ' + num(effectiveValue(packsKey, a)) + ' pack(s)' : '');
+        rows.push([el('span', { text: 'Legacy instruction' }), el('span', { text: legacyText })]);
+      }
+      return el('div', { class: 'subcard' },
+        el('h4', { text: ORGAN_TITLES[organ] + ' — ' + total + '% allocated' }),
+        makeTable(['Option', '% of organ'], rows));
     });
-    return card('Organs', 'packaging option and number of packs',
-      makeTable(['Organ', 'Packaging option', '# packs'], rows),
-      el('p', { class: 'legend', text: 'Options: $2 per bulk 10-lb bag · $2 per 1-lb retail-ready pack · $4 per 4-oz dehydrated pet treat pack.' })
+    return card('Organs', '% of each organ by option',
+      blocks,
+      el('p', { class: 'legend', text: 'Percentages are the share of each organ assigned to that option. “Do not want back” ($0) means the farm declines the organ.' })
     );
   }
 

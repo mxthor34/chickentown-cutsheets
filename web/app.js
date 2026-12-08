@@ -39,10 +39,36 @@
   ];
   var TURKEY_SERVICE = ['t_deboned_thighs', 't_deboned_drumsticks'];
 
-  // Organs have a packaging mode + a retail pack count used only in retail mode.
-  var ORGAN_KEYS = [
-    'b_livers', 'b_hearts', 't_livers', 't_hearts'
-  ];
+  // Organs: each option is a % of that organ (same menu as bone parts).
+  var ORGAN_OPTIONS = {
+    b_livers: [
+      ['b_livers_bulk_pct', '$2 per 10-lb bag'],
+      ['b_livers_retail_pct', '$2 per 1-lb retail-ready pack'],
+      ['b_livers_pet_treat_pct', '$4 per 4-oz dehydrated pack'],
+      ['b_livers_no_back_pct', 'Do not want back ($0)']
+    ],
+    b_hearts: [
+      ['b_hearts_bulk_pct', '$2 per 10-lb bag'],
+      ['b_hearts_retail_pct', '$2 per 1-lb retail-ready pack'],
+      ['b_hearts_pet_treat_pct', '$4 per 4-oz dehydrated pack'],
+      ['b_hearts_no_back_pct', 'Do not want back ($0)']
+    ],
+    t_livers: [
+      ['t_livers_bulk_pct', '$2 per 10-lb bag'],
+      ['t_livers_retail_pct', '$2 per 1-lb retail-ready pack'],
+      ['t_livers_pet_treat_pct', '$4 per 4-oz dehydrated pack'],
+      ['t_livers_no_back_pct', 'Do not want back ($0)']
+    ],
+    t_hearts: [
+      ['t_hearts_bulk_pct', '$2 per 10-lb bag'],
+      ['t_hearts_retail_pct', '$2 per 1-lb retail-ready pack'],
+      ['t_hearts_pet_treat_pct', '$4 per 4-oz dehydrated pack'],
+      ['t_hearts_no_back_pct', 'Do not want back ($0)']
+    ]
+  };
+  var ORGAN_PCT_KEYS = Object.keys(ORGAN_OPTIONS).reduce(function (all, group) {
+    return all.concat(ORGAN_OPTIONS[group].map(function (option) { return option[0]; }));
+  }, []);
   // Bone parts: each option is a % of that part (sausage-style), including
   // the $0 "Do not want back" option.
   var BONE_OPTIONS = {
@@ -93,8 +119,7 @@
   // Every numeric key in the contract (counts, percentages, retail pack fields).
   var NUMBER_KEYS = [].concat(
     BROILER_PRIMARY, BROILER_SERVICE, TURKEY_PRIMARY, TURKEY_SERVICE,
-    THIGH_SPLIT_KEYS, PCT_KEYS, BONE_PCT_KEYS,
-    ORGAN_KEYS.map(function (k) { return k + '_packs'; })
+    THIGH_SPLIT_KEYS, PCT_KEYS, BONE_PCT_KEYS, ORGAN_PCT_KEYS
   );
 
   var EDIT_SENT_MESSAGE = 'Edit request sent — awaiting manager approval';
@@ -209,7 +234,7 @@
       notes: ''
     };
     NUMBER_KEYS.forEach(function (key) { a[key] = 0; });
-    ORGAN_KEYS.forEach(function (key) { a[key + '_packaging'] = 'bulk'; });
+    ORGAN_PCT_KEYS.forEach(function (key) { a[key] = 0; });
     BONE_PCT_KEYS.forEach(function (key) { a[key] = 0; });
 
     // Broiler full-cut wing style and turkey full-cut option defaults.
@@ -243,14 +268,6 @@
       if (key.charAt(0) !== prefix) return; // other species -> neutral default
       var toggle = document.querySelector('[data-toggle="' + key + '"]');
       a[key] = (toggle && !toggle.checked) ? 0 : toCount(input.value);
-    });
-
-    // Organs: bulk, retail-ready, or dehydrated pet-treat packaging.
-    ORGAN_KEYS.forEach(function (key) {
-      if (key.charAt(0) !== prefix) return;
-      var checked = document.querySelector('input[name="' + key + '_packaging"]:checked');
-      var mode = checked && checked.value ? checked.value : 'bulk';
-      a[key + '_packaging'] = mode;
     });
 
     // Broiler full-cut wing styles (split 12-pk or whole 6-pk).
@@ -304,15 +321,7 @@
         errors.push(countLabel(input) + ' must be a non-negative whole number.');
       }
     });
-    ORGAN_KEYS.forEach(function (key) {
-      if (key.charAt(0) !== prefix) return;
-      var raw = el(key + '_packs').value.trim();
-      if (raw !== '' && !/^\d+$/.test(raw)) {
-        errors.push(key.replace(/_/g, ' ') + ' packs must be a non-negative whole number.');
-      }
-    });
-
-    PCT_KEYS.concat(BONE_PCT_KEYS).forEach(function (key) {
+    PCT_KEYS.concat(BONE_PCT_KEYS, ORGAN_PCT_KEYS).forEach(function (key) {
       if (key.charAt(0) !== prefix) return;
       var value = a[key];
       if (value < 0 || value > 100) {
@@ -348,6 +357,16 @@
       }, 0);
       if (partSum > 100) {
         warnings.push(group.slice(2) + ' percentages add up to ' + partSum +
+          '% — please double-check, this is only a warning.');
+      }
+    });
+    Object.keys(ORGAN_OPTIONS).forEach(function (group) {
+      if (group.charAt(0) !== prefix) return;
+      var organSum = ORGAN_OPTIONS[group].reduce(function (total, option) {
+        return total + (a[option[0]] || 0);
+      }, 0);
+      if (organSum > 100) {
+        warnings.push(group.slice(2) + ' percentages add up to ' + organSum +
           '% — please double-check, this is only a warning.');
       }
     });
@@ -416,13 +435,6 @@
     if (row) row.classList.toggle('is-off', !toggle.checked);
   }
 
-  function toggleOrganPackaging(prefix) {
-    var checked = document.querySelector('input[name="' + prefix + '_packaging"]:checked');
-    var isRetail = !!(checked && checked.value === 'retail');
-    var wrap = el(prefix + '_retail_wrap');
-    if (wrap) wrap.hidden = !isRetail;
-  }
-
   function setSelect(id, value) {
     var node = el(id);
     if (node) node.value = String(value);
@@ -450,14 +462,6 @@
         toggle.checked = n > 0;
         updateRowVisual(toggle);
       }
-    });
-
-    ORGAN_KEYS.forEach(function (key) {
-      var savedMode = a[key + '_packaging'];
-      var wanted = ['bulk', 'retail', 'pet_treat'].indexOf(savedMode) !== -1 ? savedMode : 'bulk';
-      var radio = document.querySelector('input[name="' + key + '_packaging"][value="' + wanted + '"]');
-      if (radio) radio.checked = true;
-      el(key + '_packs').value = a[key + '_packs'] > 0 ? String(a[key + '_packs']) : '';
     });
 
     setSelect('b_wing_style', a.b_wing_style === 'whole' ? 'whole' : 'split');
@@ -839,8 +843,6 @@
         toggle.checked = toCount(target.value) > 0;
         updateRowVisual(toggle);
       }
-    } else if (target.name && /_packaging$/.test(target.name)) {
-      toggleOrganPackaging(target.name.replace(/_packaging$/, ''));
     } else if (target.id === 'custom_labels') {
       el('customLabelNotesWrap').hidden = !target.checked;
     }

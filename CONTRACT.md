@@ -39,10 +39,14 @@ be selected at once, each with its own bird count.
 | `b_sausage_sweet_italian_pct` | % of birds for Sweet Italian sausage (0-100) |
 | `b_sausage_breakfast_pct` | % of birds for Breakfast sausage (0-100) |
 | `b_sausage_chorizo_pct` | % of birds for Chorizo sausage (0-100) |
-| `b_livers_packaging` | `bulk` ($2/10-lb bag), `retail` ($2/1-lb retail-ready pack), or `pet_treat` ($4/4-oz dehydrated pack) |
-| `b_livers_packs` | Number of packs for the selected packaging option |
-| `b_hearts_packaging` | `bulk`, `retail`, or `pet_treat` (same prices as livers) |
-| `b_hearts_packs` | Number of packs for the selected packaging option |
+| `b_livers_bulk_pct` | % of livers for $2 per 10-lb bag (0-100) |
+| `b_livers_retail_pct` | % of livers for $2 per 1-lb retail-ready pack (0-100) |
+| `b_livers_pet_treat_pct` | % of livers for $4 per 4-oz dehydrated pack (0-100) |
+| `b_livers_no_back_pct` | % of livers for Do not want back ($0) (0-100) |
+| `b_hearts_bulk_pct` | % of hearts for $2 per 10-lb bag (0-100) |
+| `b_hearts_retail_pct` | % of hearts for $2 per 1-lb retail-ready pack (0-100) |
+| `b_hearts_pet_treat_pct` | % of hearts for $4 per 4-oz dehydrated pack (0-100) |
+| `b_hearts_no_back_pct` | % of hearts for Do not want back ($0) (0-100) |
 | `b_feet_retail_pct` | % of feet for $2 per 1-lb retail pack (0-100) |
 | `b_feet_bulk_pct` | % of feet for $2 per ~30-lb lined bulk box (0-100) |
 | `b_feet_pet_treat_pct` | % of feet for $4 per 4-oz dehydrated pet treat pack (0-100) |
@@ -80,8 +84,14 @@ still carry b_feet / b_neck / b_stock_bag or t_feet / t_neck / t_giblets with an
 | `t_thighs_retail` | # of birds with thighs deboned for retail pack |
 | `t_ground_plain_pct` | % of birds designated for ground turkey (0-100) |
 | `t_sausage_hot_italian_pct`, `t_sausage_sweet_italian_pct`, `t_sausage_breakfast_pct`, `t_sausage_chorizo_pct` | % of birds per sausage flavor (0-100) |
-| `t_livers_packaging`, `t_hearts_packaging` | `bulk`, `retail`, or `pet_treat` |
-| `t_livers_packs`, `t_hearts_packs` | Number of packs for the selected packaging option |
+| `t_livers_bulk_pct` | % of livers for $2 per 10-lb bag (0-100) |
+| `t_livers_retail_pct` | % of livers for $2 per 1-lb retail-ready pack (0-100) |
+| `t_livers_pet_treat_pct` | % of livers for $4 per 4-oz dehydrated pack (0-100) |
+| `t_livers_no_back_pct` | % of livers for Do not want back ($0) (0-100) |
+| `t_hearts_bulk_pct` | % of hearts for $2 per 10-lb bag (0-100) |
+| `t_hearts_retail_pct` | % of hearts for $2 per 1-lb retail-ready pack (0-100) |
+| `t_hearts_pet_treat_pct` | % of hearts for $4 per 4-oz dehydrated pack (0-100) |
+| `t_hearts_no_back_pct` | % of hearts for Do not want back ($0) (0-100) |
 | `t_feet_retail_pct` | % of feet for $2 per 1-lb retail pack (0-100) |
 | `t_feet_bulk_pct` | % of feet for $2 per ~30-lb lined bulk box (0-100) |
 | `t_feet_pet_treat_pct` | % of feet for $4 per 4-oz dehydrated pet treat pack (0-100) |
@@ -122,9 +132,10 @@ Expected parts per bird:
 skin-on/skinless, and wings/thighs/legs pack sizes, multiplied by `t_full_cut`
 so staff know how many packs to expect.
 
-Organs: `bulk` means no-charge 10 lb+ bag; `retail` means 1-lb retail packs.
-Bone parts: `ALL` = pack each individually, `BULK` (blank on paper) = remaining
-bones go to no-charge bulk boxes, number = specific pack count.
+Organs and bone parts use the same percentage menu: each priced option (plus
+`Do not want back` at $0) gets a `0-100` share of that organ or part. Older
+submissions may still carry organ packaging/pack counts or bone-part
+ALL/BULK/pack-count instructions; the staff view shows them as legacy notes.
 
 ## REST contract
 

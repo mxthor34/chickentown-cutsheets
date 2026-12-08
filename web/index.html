@@ -194,28 +194,50 @@
         </div>
 
         <h3>Livers &amp; hearts</h3>
+        <p class="help">
+          For each organ, tick the options you want and enter the <strong>% of that organ</strong> for each one
+          (aim for 100% in total per organ). &ldquo;Do not want back&rdquo; ($0) means the farm declines the organ.
+        </p>
         <fieldset class="subcard">
           <legend>Livers</legend>
-          <div class="radio-row">
-            <label class="radio-pill"><input type="radio" name="b_livers_packaging" value="bulk" checked> <span>Bulk — $2 per 10-lb bag</span></label>
-            <label class="radio-pill"><input type="radio" name="b_livers_packaging" value="retail"> <span>Retail — $2 per 1-lb retail-ready pack</span></label>
-            <label class="radio-pill"><input type="radio" name="b_livers_packaging" value="pet_treat"> <span>Pet treat — $4 per 4-oz dehydrated pack</span></label>
-          </div>
-          <div class="field" id="b_livers_packs_wrap">
-            <label for="b_livers_packs">Number of packs</label>
-            <input type="number" id="b_livers_packs" data-count="b_livers_packs" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Number of livers packs">
+          <div class="choice-grid">
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_livers_bulk_pct"> <span>$2 per 10-lb bag (%):</span></label>
+              <input type="number" class="count-input" data-count="b_livers_bulk_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of livers for $2 per 10-lb bag" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_livers_retail_pct"> <span>$2 per 1-lb retail-ready pack (%):</span></label>
+              <input type="number" class="count-input" data-count="b_livers_retail_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of livers for $2 per 1-lb retail-ready pack" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_livers_pet_treat_pct"> <span>$4 per 4-oz dehydrated pack (%):</span></label>
+              <input type="number" class="count-input" data-count="b_livers_pet_treat_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of livers for $4 per 4-oz dehydrated pack" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_livers_no_back_pct"> <span>Do not want back ($0) (%):</span></label>
+              <input type="number" class="count-input" data-count="b_livers_no_back_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of livers for Do not want back ($0)" placeholder="0">
+            </div>
           </div>
         </fieldset>
         <fieldset class="subcard">
           <legend>Hearts</legend>
-          <div class="radio-row">
-            <label class="radio-pill"><input type="radio" name="b_hearts_packaging" value="bulk" checked> <span>Bulk — $2 per 10-lb bag</span></label>
-            <label class="radio-pill"><input type="radio" name="b_hearts_packaging" value="retail"> <span>Retail — $2 per 1-lb retail-ready pack</span></label>
-            <label class="radio-pill"><input type="radio" name="b_hearts_packaging" value="pet_treat"> <span>Pet treat — $4 per 4-oz dehydrated pack</span></label>
-          </div>
-          <div class="field" id="b_hearts_packs_wrap">
-            <label for="b_hearts_packs">Number of packs</label>
-            <input type="number" id="b_hearts_packs" data-count="b_hearts_packs" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Number of hearts packs">
+          <div class="choice-grid">
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_hearts_bulk_pct"> <span>$2 per 10-lb bag (%):</span></label>
+              <input type="number" class="count-input" data-count="b_hearts_bulk_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of hearts for $2 per 10-lb bag" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_hearts_retail_pct"> <span>$2 per 1-lb retail-ready pack (%):</span></label>
+              <input type="number" class="count-input" data-count="b_hearts_retail_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of hearts for $2 per 1-lb retail-ready pack" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_hearts_pet_treat_pct"> <span>$4 per 4-oz dehydrated pack (%):</span></label>
+              <input type="number" class="count-input" data-count="b_hearts_pet_treat_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of hearts for $4 per 4-oz dehydrated pack" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="b_hearts_no_back_pct"> <span>Do not want back ($0) (%):</span></label>
+              <input type="number" class="count-input" data-count="b_hearts_no_back_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of hearts for Do not want back ($0)" placeholder="0">
+            </div>
           </div>
         </fieldset>
 
@@ -406,28 +428,50 @@
         </div>
 
         <h3>Livers &amp; hearts</h3>
+        <p class="help">
+          For each organ, tick the options you want and enter the <strong>% of that organ</strong> for each one
+          (aim for 100% in total per organ). &ldquo;Do not want back&rdquo; ($0) means the farm declines the organ.
+        </p>
         <fieldset class="subcard">
           <legend>Livers</legend>
-          <div class="radio-row">
-            <label class="radio-pill"><input type="radio" name="t_livers_packaging" value="bulk" checked> <span>Bulk — $2 per 10-lb bag</span></label>
-            <label class="radio-pill"><input type="radio" name="t_livers_packaging" value="retail"> <span>Retail — $2 per 1-lb retail-ready pack</span></label>
-            <label class="radio-pill"><input type="radio" name="t_livers_packaging" value="pet_treat"> <span>Pet treat — $4 per 4-oz dehydrated pack</span></label>
-          </div>
-          <div class="field" id="t_livers_packs_wrap">
-            <label for="t_livers_packs">Number of packs</label>
-            <input type="number" id="t_livers_packs" data-count="t_livers_packs" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Number of livers packs">
+          <div class="choice-grid">
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_livers_bulk_pct"> <span>$2 per 10-lb bag (%):</span></label>
+              <input type="number" class="count-input" data-count="t_livers_bulk_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of livers for $2 per 10-lb bag" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_livers_retail_pct"> <span>$2 per 1-lb retail-ready pack (%):</span></label>
+              <input type="number" class="count-input" data-count="t_livers_retail_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of livers for $2 per 1-lb retail-ready pack" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_livers_pet_treat_pct"> <span>$4 per 4-oz dehydrated pack (%):</span></label>
+              <input type="number" class="count-input" data-count="t_livers_pet_treat_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of livers for $4 per 4-oz dehydrated pack" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_livers_no_back_pct"> <span>Do not want back ($0) (%):</span></label>
+              <input type="number" class="count-input" data-count="t_livers_no_back_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of livers for Do not want back ($0)" placeholder="0">
+            </div>
           </div>
         </fieldset>
         <fieldset class="subcard">
           <legend>Hearts</legend>
-          <div class="radio-row">
-            <label class="radio-pill"><input type="radio" name="t_hearts_packaging" value="bulk" checked> <span>Bulk — $2 per 10-lb bag</span></label>
-            <label class="radio-pill"><input type="radio" name="t_hearts_packaging" value="retail"> <span>Retail — $2 per 1-lb retail-ready pack</span></label>
-            <label class="radio-pill"><input type="radio" name="t_hearts_packaging" value="pet_treat"> <span>Pet treat — $4 per 4-oz dehydrated pack</span></label>
-          </div>
-          <div class="field" id="t_hearts_packs_wrap">
-            <label for="t_hearts_packs">Number of packs</label>
-            <input type="number" id="t_hearts_packs" data-count="t_hearts_packs" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Number of hearts packs">
+          <div class="choice-grid">
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_hearts_bulk_pct"> <span>$2 per 10-lb bag (%):</span></label>
+              <input type="number" class="count-input" data-count="t_hearts_bulk_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of hearts for $2 per 10-lb bag" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_hearts_retail_pct"> <span>$2 per 1-lb retail-ready pack (%):</span></label>
+              <input type="number" class="count-input" data-count="t_hearts_retail_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of hearts for $2 per 1-lb retail-ready pack" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_hearts_pet_treat_pct"> <span>$4 per 4-oz dehydrated pack (%):</span></label>
+              <input type="number" class="count-input" data-count="t_hearts_pet_treat_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of hearts for $4 per 4-oz dehydrated pack" placeholder="0">
+            </div>
+            <div class="choice-row is-off">
+              <label class="choice-label"><input type="checkbox" data-toggle="t_hearts_no_back_pct"> <span>Do not want back ($0) (%):</span></label>
+              <input type="number" class="count-input" data-count="t_hearts_no_back_pct" min="0" max="100" step="1" inputmode="numeric" aria-label="% of hearts for Do not want back ($0)" placeholder="0">
+            </div>
           </div>
         </fieldset>
 
@@ -529,6 +573,6 @@
 
   <!-- config.js is injected at deploy time; config.example.js shows the shape. -->
   <script src="./config.js"></script>
-  <script src="./app.js?v=6" defer></script>
+  <script src="./app.js?v=7" defer></script>
 </body>
 </html>
