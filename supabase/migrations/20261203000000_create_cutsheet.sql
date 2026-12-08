@@ -149,17 +149,14 @@ begin
         raise exception 'Invalid turkey skin option';
       end if;
       if k in ('b_feet','b_neck','b_stock_bag','t_feet','t_neck','t_giblets')
-         and s not in ('ALL','BULK') and s !~ '^\d+$' then
+         and s not in ('ALL','BULK') and s !~ '^[0-9]+$' then
         raise exception 'Invalid bone part value for %', k;
       end if;
     end if;
   end loop;
   foreach k in array array[
     'b_cut_whole','b_cut_half','b_cut_spatch','b_cut_quarter','b_cut_full',
-    'b_ground_plain','b_sausage_hot_italian','b_sausage_sweet_italian',
-    'b_sausage_breakfast','b_sausage_chorizo','t_whole_turkeys','t_full_cut',
-    't_ground_plain','t_sausage_hot_italian','t_sausage_sweet_italian',
-    't_sausage_breakfast','t_sausage_chorizo'
+    't_whole_turkeys','t_full_cut'
   ] loop
     bird_sum := bird_sum + coalesce((new.answers ->> k)::numeric, 0);
   end loop;
