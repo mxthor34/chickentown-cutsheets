@@ -39,7 +39,10 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(missing_staff, [], "staff/app.js missing keys: %s" % missing_staff)
 
     def test_deboning_fee_shown_on_client_form(self):
-        self.assertEqual(read("web/index.html").count("(+$1.00 per bird)"), 6)
+        form = read("web/index.html")
+        self.assertEqual(form.count("(+$1.00 per bird)"), 3)
+        self.assertEqual(form.count("(+$5.00 per bird)"), 1)
+        self.assertEqual(form.count("(+$2.50 per bird)"), 2)
 
     def test_ground_and_sausage_fees_shown_on_client_form(self):
         form = read("web/index.html")
@@ -88,10 +91,13 @@ class ContractTests(unittest.TestCase):
     def test_bone_part_percentage_options(self):
         form = read("web/index.html")
         for key in ("b_feet_retail_pct", "b_neck_pet_treat_pct", "b_backs_broth_pct",
-                    "t_feet_bulk_pct", "t_neck_no_back_pct", "t_backs_pet_meal_pct",
+                    "t_feet_bulk_pct", "t_neck_no_back_pct", "b_backs_pet_meal_pct",
                     "b_feet_broth_pct", "b_neck_broth_pct",
                     "t_feet_broth_pct", "t_neck_broth_pct"):
             self.assertIn('data-count="' + key + '"', form)
+        for key in ("t_feet_pet_treat_pct", "t_neck_pet_treat_pct", "t_backs_pet_meal_pct"):
+            self.assertNotIn(key, form)
+            self.assertNotIn(key, self.staff)
         for price in ("$2 per ~30-lb lined bulk box", "$4 per 4-oz dehydrated pet treat pack",
                       "$2 per 3-5-lb retail pack / stock bag", "$5 per 1-lb ground pet meal",
                       "$4 per quart bone broth production", "Do not want back ($0)"):
@@ -102,8 +108,11 @@ class ContractTests(unittest.TestCase):
     def test_organ_percentage_options(self):
         form = read("web/index.html")
         for key in ("b_livers_bulk_pct", "b_hearts_no_back_pct",
-                    "t_livers_pet_treat_pct", "t_hearts_retail_pct"):
+                    "b_livers_pet_treat_pct", "t_hearts_retail_pct"):
             self.assertIn('data-count="' + key + '"', form)
+        for key in ("t_livers_pet_treat_pct", "t_hearts_pet_treat_pct"):
+            self.assertNotIn(key, form)
+            self.assertNotIn(key, self.staff)
         for price in ("$2 per 10-lb bag", "$2 per 1-lb retail-ready pack",
                       "$4 per 4-oz dehydrated pack", "Do not want back ($0)"):
             self.assertIn(price, form)

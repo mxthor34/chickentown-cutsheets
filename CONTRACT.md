@@ -88,25 +88,20 @@ still carry b_feet / b_neck / b_stock_bag or t_feet / t_neck / t_giblets with an
 | `t_sausage_hot_italian_pct`, `t_sausage_sweet_italian_pct`, `t_sausage_breakfast_pct`, `t_sausage_chorizo_pct` | % of birds per sausage flavor (0-100) |
 | `t_livers_bulk_pct` | % of livers for $2 per 10-lb bag (0-100) |
 | `t_livers_retail_pct` | % of livers for $2 per 1-lb retail-ready pack (0-100) |
-| `t_livers_pet_treat_pct` | % of livers for $4 per 4-oz dehydrated pack (0-100) |
 | `t_livers_no_back_pct` | % of livers for Do not want back ($0) (0-100) |
 | `t_hearts_bulk_pct` | % of hearts for $2 per 10-lb bag (0-100) |
 | `t_hearts_retail_pct` | % of hearts for $2 per 1-lb retail-ready pack (0-100) |
-| `t_hearts_pet_treat_pct` | % of hearts for $4 per 4-oz dehydrated pack (0-100) |
 | `t_hearts_no_back_pct` | % of hearts for Do not want back ($0) (0-100) |
 | `t_feet_retail_pct` | % of feet for $2 per 1-lb retail pack (0-100) |
 | `t_feet_bulk_pct` | % of feet for $2 per ~30-lb lined bulk box (0-100) |
-| `t_feet_pet_treat_pct` | % of feet for $4 per 4-oz dehydrated pet treat pack (0-100) |
 | `t_feet_no_back_pct` | % of feet for Do not want back ($0) (0-100) |
 | `t_feet_broth_pct` | % of feet for $4 per quart bone broth production (0-100) |
 | `t_neck_retail_pct` | % of necks for $2 per 1-lb retail pack (0-100) |
 | `t_neck_bulk_pct` | % of necks for $2 per ~30-lb lined bulk box (0-100) |
-| `t_neck_pet_treat_pct` | % of necks for $4 per 4-oz dehydrated pet treat pack (0-100) |
 | `t_neck_no_back_pct` | % of necks for Do not want back ($0) (0-100) |
 | `t_neck_broth_pct` | % of necks for $4 per quart bone broth production (0-100) |
 | `t_backs_retail_pct` | % of backs for $2 per 3-5-lb retail pack / stock bag (0-100) |
 | `t_backs_bulk_pct` | % of backs for $2 per ~30-lb lined bulk box (0-100) |
-| `t_backs_pet_meal_pct` | % of backs for $5 per 1-lb ground pet meal (0-100) |
 | `t_backs_broth_pct` | % of backs for $4 per quart bone broth production (0-100) |
 | `t_backs_no_back_pct` | % of backs for Do not want back ($0) (0-100) |
 

@@ -68,21 +68,18 @@
     t_feet: [
       ['t_feet_retail_pct', '$2 per 1-lb retail pack'],
       ['t_feet_bulk_pct', '$2 per ~30-lb lined bulk box'],
-      ['t_feet_pet_treat_pct', '$4 per 4-oz dehydrated pet treat pack'],
       ['t_feet_broth_pct', '$4 per quart bone broth production'],
       ['t_feet_no_back_pct', 'Do not want back ($0)']
     ],
     t_neck: [
       ['t_neck_retail_pct', '$2 per 1-lb retail pack'],
       ['t_neck_bulk_pct', '$2 per ~30-lb lined bulk box'],
-      ['t_neck_pet_treat_pct', '$4 per 4-oz dehydrated pet treat pack'],
       ['t_neck_broth_pct', '$4 per quart bone broth production'],
       ['t_neck_no_back_pct', 'Do not want back ($0)']
     ],
     t_backs: [
       ['t_backs_retail_pct', '$2 per 3-5-lb retail pack / stock bag'],
       ['t_backs_bulk_pct', '$2 per ~30-lb lined bulk box'],
-      ['t_backs_pet_meal_pct', '$5 per 1-lb ground pet meal'],
       ['t_backs_broth_pct', '$4 per quart bone broth production'],
       ['t_backs_no_back_pct', 'Do not want back ($0)']
     ]
@@ -109,13 +106,11 @@
     t_livers: [
       ['t_livers_bulk_pct', '$2 per 10-lb bag'],
       ['t_livers_retail_pct', '$2 per 1-lb retail-ready pack'],
-      ['t_livers_pet_treat_pct', '$4 per 4-oz dehydrated pack'],
       ['t_livers_no_back_pct', 'Do not want back ($0)']
     ],
     t_hearts: [
       ['t_hearts_bulk_pct', '$2 per 10-lb bag'],
       ['t_hearts_retail_pct', '$2 per 1-lb retail-ready pack'],
-      ['t_hearts_pet_treat_pct', '$4 per 4-oz dehydrated pack'],
       ['t_hearts_no_back_pct', 'Do not want back ($0)']
     ]
   };
