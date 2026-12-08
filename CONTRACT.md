@@ -31,6 +31,7 @@ be selected at once, each with its own bird count.
 | `b_cut_quarter` | Quarter cut birds |
 | `b_cut_full` | Full cut birds |
 | `b_wing_style` | `split` (12-pk split wings) or `whole` (6-pk whole wings), shown next to full-cut birds |
+| `b_whole_leg` | # of birds requesting the whole leg option (not included in the cut-instructions total) |
 | `b_deboned_drumsticks` | # of birds with drumsticks deboned for grinding |
 | `b_deboned_thighs` | # of birds with thighs deboned for grinding |
 | `b_thighs_retail` | # of birds with thighs deboned for retail pack |

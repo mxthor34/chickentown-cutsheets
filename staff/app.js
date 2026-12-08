@@ -126,7 +126,8 @@
     'b_ground_plain_pct', 'b_sausage_hot_italian_pct',
     'b_sausage_sweet_italian_pct', 'b_sausage_breakfast_pct',
     'b_sausage_chorizo_pct', 'b_livers_packaging', 'b_livers_packs',
-    'b_hearts_packaging', 'b_hearts_packs', 'b_feet', 'b_neck', 'b_stock_bag'
+    'b_hearts_packaging', 'b_hearts_packs', 'b_feet', 'b_neck', 'b_stock_bag',
+    'b_whole_leg'
   ];
   var TURKEY_KEYS = [
     't_whole_turkeys', 't_full_cut', 't_breast_pack', 't_bone', 't_skin',
@@ -166,6 +167,7 @@
     b_livers_packs: 'Liver packs',
     b_hearts_packaging: 'Hearts packaging',
     b_hearts_packs: 'Heart packs',
+    b_whole_leg: 'Whole leg option (# birds)',
     b_feet: 'Feet',
     b_neck: 'Necks',
     b_stock_bag: 'Stock bags',
@@ -210,7 +212,7 @@
     'b_deboned_thighs', 'b_deboned_drumsticks', 'b_thighs_retail',
     'b_ground_plain_pct', 'b_sausage_hot_italian_pct',
     'b_sausage_sweet_italian_pct', 'b_sausage_breakfast_pct',
-    'b_sausage_chorizo_pct', 'b_livers_packs', 'b_hearts_packs',
+    'b_sausage_chorizo_pct', 'b_livers_packs', 'b_hearts_packs', 'b_whole_leg',
     't_whole_turkeys', 't_full_cut', 't_breast_pack', 't_wings_pack',
     't_thighs_pack', 't_legs_pack', 't_deboned_thighs', 't_deboned_drumsticks',
     't_thighs_retail', 't_ground_plain_pct', 't_sausage_hot_italian_pct',
@@ -815,6 +817,10 @@
             ' (difference ' + (diff > 0 ? '+' : '') + diff + ').'
       }),
       countTable(items),
+      makeTable(['Whole leg option', '# Birds'], [[
+        el('span', { text: 'Birds requesting whole legs' }),
+        el('span', { class: 'count', text: String(num(effectiveValue('b_whole_leg', a))) })
+      ]]),
       deboningBlocks(a, 'b'),
       el('h4', { text: 'Ground / sausage — % of birds' }),
       makeTable(['Product', '% of birds'], pctRows),

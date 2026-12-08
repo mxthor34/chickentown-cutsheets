@@ -26,7 +26,7 @@
   var BROILER_PRIMARY = [
     'b_cut_whole', 'b_cut_half', 'b_cut_spatch', 'b_cut_quarter', 'b_cut_full'
   ];
-  var BROILER_SERVICE = ['b_deboned_thighs', 'b_deboned_drumsticks'];
+  var BROILER_SERVICE = ['b_deboned_thighs', 'b_deboned_drumsticks', 'b_whole_leg'];
 
   var TURKEY_PRIMARY = ['t_whole_turkeys', 't_full_cut'];
 

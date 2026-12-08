@@ -44,6 +44,13 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(form.count("(+$5.00 per bird)"), 1)
         self.assertEqual(form.count("(+$2.50 per bird)"), 2)
 
+    def test_whole_leg_option(self):
+        form = read("web/index.html")
+        self.assertIn('data-count="b_whole_leg"', form)
+        self.assertIn('data-toggle="b_whole_leg"', form)
+        self.assertIn("'b_whole_leg'", self.web)
+        self.assertIn("'b_whole_leg'", self.staff)
+
     def test_ground_and_sausage_fees_shown_on_client_form(self):
         form = read("web/index.html")
         self.assertEqual(form.count("($1.5 per 1lb pack)"), 2)
