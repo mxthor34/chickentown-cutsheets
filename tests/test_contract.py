@@ -41,6 +41,11 @@ class ContractTests(unittest.TestCase):
     def test_deboning_fee_shown_on_client_form(self):
         self.assertEqual(read("web/index.html").count("(+$1.00 per bird)"), 6)
 
+    def test_ground_and_sausage_fees_shown_on_client_form(self):
+        form = read("web/index.html")
+        self.assertEqual(form.count("($1.5 per 1lb pack)"), 2)
+        self.assertEqual(form.count("($2.25 per 1lb pack)"), 8)
+
     def test_option_lists_have_commas_between_entries(self):
         # A missing comma makes two adjacent option arrays parse as indexing.
         for source in (self.web, self.staff):
