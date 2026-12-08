@@ -50,6 +50,8 @@ class ContractTests(unittest.TestCase):
         self.assertIn('data-toggle="b_whole_leg"', form)
         self.assertIn("'b_whole_leg'", self.web)
         self.assertIn("'b_whole_leg'", self.staff)
+        self.assertIn("# Full Cut Birds -&gt; Whole Leg Option:", form)
+        self.assertIn("# Birds Designated for Whole Legs", self.staff)
 
     def test_ground_and_sausage_fees_shown_on_client_form(self):
         form = read("web/index.html")

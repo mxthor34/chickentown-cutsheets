@@ -818,7 +818,7 @@
       }),
       countTable(items),
       makeTable(['Whole leg option', '# Birds'], [[
-        el('span', { text: 'Birds requesting whole legs' }),
+        el('span', { text: '# Birds Designated for Whole Legs' }),
         el('span', { class: 'count', text: String(num(effectiveValue('b_whole_leg', a))) })
       ]]),
       deboningBlocks(a, 'b'),
