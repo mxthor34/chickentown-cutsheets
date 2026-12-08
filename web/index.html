@@ -197,23 +197,25 @@
         <fieldset class="subcard">
           <legend>Livers</legend>
           <div class="radio-row">
-            <label class="radio-pill"><input type="radio" name="b_livers_packaging" value="bulk" checked> <span>Bulk — no charge, 10 lb+ bag</span></label>
-            <label class="radio-pill"><input type="radio" name="b_livers_packaging" value="retail"> <span>Retail — $1 per 1-lb pack</span></label>
+            <label class="radio-pill"><input type="radio" name="b_livers_packaging" value="bulk" checked> <span>Bulk — $2 per 10-lb bag</span></label>
+            <label class="radio-pill"><input type="radio" name="b_livers_packaging" value="retail"> <span>Retail — $2 per 1-lb retail-ready pack</span></label>
+            <label class="radio-pill"><input type="radio" name="b_livers_packaging" value="pet_treat"> <span>Pet treat — $4 per 4-oz dehydrated pack</span></label>
           </div>
-          <div class="field retail-only" id="b_livers_retail_wrap" hidden>
-            <label for="b_livers_retail_packs">Retail 1-lb packs</label>
-            <input type="number" id="b_livers_retail_packs" min="0" step="1" inputmode="numeric" placeholder="0">
+          <div class="field" id="b_livers_packs_wrap">
+            <label for="b_livers_packs">Number of packs</label>
+            <input type="number" id="b_livers_packs" data-count="b_livers_packs" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Number of livers packs">
           </div>
         </fieldset>
         <fieldset class="subcard">
           <legend>Hearts</legend>
           <div class="radio-row">
-            <label class="radio-pill"><input type="radio" name="b_hearts_packaging" value="bulk" checked> <span>Bulk — no charge, 10 lb+ bag</span></label>
-            <label class="radio-pill"><input type="radio" name="b_hearts_packaging" value="retail"> <span>Retail — $2 per 1-lb pack</span></label>
+            <label class="radio-pill"><input type="radio" name="b_hearts_packaging" value="bulk" checked> <span>Bulk — $2 per 10-lb bag</span></label>
+            <label class="radio-pill"><input type="radio" name="b_hearts_packaging" value="retail"> <span>Retail — $2 per 1-lb retail-ready pack</span></label>
+            <label class="radio-pill"><input type="radio" name="b_hearts_packaging" value="pet_treat"> <span>Pet treat — $4 per 4-oz dehydrated pack</span></label>
           </div>
-          <div class="field retail-only" id="b_hearts_retail_wrap" hidden>
-            <label for="b_hearts_retail_packs">Retail 1-lb packs</label>
-            <input type="number" id="b_hearts_retail_packs" min="0" step="1" inputmode="numeric" placeholder="0">
+          <div class="field" id="b_hearts_packs_wrap">
+            <label for="b_hearts_packs">Number of packs</label>
+            <input type="number" id="b_hearts_packs" data-count="b_hearts_packs" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Number of hearts packs">
           </div>
         </fieldset>
 
@@ -354,23 +356,25 @@
         <fieldset class="subcard">
           <legend>Livers</legend>
           <div class="radio-row">
-            <label class="radio-pill"><input type="radio" name="t_livers_packaging" value="bulk" checked> <span>Bulk — no charge, 10 lb+ bag</span></label>
-            <label class="radio-pill"><input type="radio" name="t_livers_packaging" value="retail"> <span>Retail — $1 per 1-lb pack</span></label>
+            <label class="radio-pill"><input type="radio" name="t_livers_packaging" value="bulk" checked> <span>Bulk — $2 per 10-lb bag</span></label>
+            <label class="radio-pill"><input type="radio" name="t_livers_packaging" value="retail"> <span>Retail — $2 per 1-lb retail-ready pack</span></label>
+            <label class="radio-pill"><input type="radio" name="t_livers_packaging" value="pet_treat"> <span>Pet treat — $4 per 4-oz dehydrated pack</span></label>
           </div>
-          <div class="field retail-only" id="t_livers_retail_wrap" hidden>
-            <label for="t_livers_retail_packs">Retail 1-lb packs</label>
-            <input type="number" id="t_livers_retail_packs" min="0" step="1" inputmode="numeric" placeholder="0">
+          <div class="field" id="t_livers_packs_wrap">
+            <label for="t_livers_packs">Number of packs</label>
+            <input type="number" id="t_livers_packs" data-count="t_livers_packs" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Number of livers packs">
           </div>
         </fieldset>
         <fieldset class="subcard">
           <legend>Hearts</legend>
           <div class="radio-row">
-            <label class="radio-pill"><input type="radio" name="t_hearts_packaging" value="bulk" checked> <span>Bulk — no charge, 10 lb+ bag</span></label>
-            <label class="radio-pill"><input type="radio" name="t_hearts_packaging" value="retail"> <span>Retail — $2 per 1-lb pack</span></label>
+            <label class="radio-pill"><input type="radio" name="t_hearts_packaging" value="bulk" checked> <span>Bulk — $2 per 10-lb bag</span></label>
+            <label class="radio-pill"><input type="radio" name="t_hearts_packaging" value="retail"> <span>Retail — $2 per 1-lb retail-ready pack</span></label>
+            <label class="radio-pill"><input type="radio" name="t_hearts_packaging" value="pet_treat"> <span>Pet treat — $4 per 4-oz dehydrated pack</span></label>
           </div>
-          <div class="field retail-only" id="t_hearts_retail_wrap" hidden>
-            <label for="t_hearts_retail_packs">Retail 1-lb packs</label>
-            <input type="number" id="t_hearts_retail_packs" min="0" step="1" inputmode="numeric" placeholder="0">
+          <div class="field" id="t_hearts_packs_wrap">
+            <label for="t_hearts_packs">Number of packs</label>
+            <input type="number" id="t_hearts_packs" data-count="t_hearts_packs" min="0" step="1" inputmode="numeric" placeholder="0" aria-label="Number of hearts packs">
           </div>
         </fieldset>
 
@@ -419,6 +423,6 @@
 
   <!-- config.js is injected at deploy time; config.example.js shows the shape. -->
   <script src="./config.js"></script>
-  <script src="./app.js?v=4" defer></script>
+  <script src="./app.js?v=5" defer></script>
 </body>
 </html>

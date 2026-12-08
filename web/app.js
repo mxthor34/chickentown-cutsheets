@@ -54,7 +54,7 @@
   var NUMBER_KEYS = [].concat(
     BROILER_PRIMARY, BROILER_SERVICE, TURKEY_PRIMARY, TURKEY_SERVICE,
     THIGH_SPLIT_KEYS, PCT_KEYS,
-    ORGAN_KEYS.map(function (k) { return k + '_retail_packs'; })
+    ORGAN_KEYS.map(function (k) { return k + '_packs'; })
   );
 
   var EDIT_SENT_MESSAGE = 'Edit request sent — awaiting manager approval';
@@ -205,13 +205,12 @@
       a[key] = (toggle && !toggle.checked) ? 0 : toCount(input.value);
     });
 
-    // Organs: retail pack numbers only count in retail mode.
+    // Organs: bulk, retail-ready, or dehydrated pet-treat packaging.
     ORGAN_KEYS.forEach(function (key) {
       if (key.charAt(0) !== prefix) return;
       var checked = document.querySelector('input[name="' + key + '_packaging"]:checked');
-      var mode = checked && checked.value === 'retail' ? 'retail' : 'bulk';
+      var mode = checked && checked.value ? checked.value : 'bulk';
       a[key + '_packaging'] = mode;
-      if (mode !== 'retail') a[key + '_retail_packs'] = 0;
     });
 
     // Bone parts: ALL / BULK as strings, a number as an integer.
@@ -275,9 +274,9 @@
     });
     ORGAN_KEYS.forEach(function (key) {
       if (key.charAt(0) !== prefix) return;
-      var raw = el(key + '_retail_packs').value.trim();
+      var raw = el(key + '_packs').value.trim();
       if (raw !== '' && !/^\d+$/.test(raw)) {
-        errors.push(key.replace('_', ' ') + ' retail packs must be a non-negative whole number.');
+        errors.push(key.replace(/_/g, ' ') + ' packs must be a non-negative whole number.');
       }
     });
 
@@ -420,12 +419,11 @@
     });
 
     ORGAN_KEYS.forEach(function (key) {
-      var mode = a[key + '_packaging'] === 'retail' ? 'retail' : 'bulk';
-      var radio = document.querySelector('input[name="' + key + '_packaging"][value="' + mode + '"]');
+      var savedMode = a[key + '_packaging'];
+      var wanted = ['bulk', 'retail', 'pet_treat'].indexOf(savedMode) !== -1 ? savedMode : 'bulk';
+      var radio = document.querySelector('input[name="' + key + '_packaging"][value="' + wanted + '"]');
       if (radio) radio.checked = true;
-      toggleOrganPackaging(key);
-      el(key + '_retail_packs').value = a[key + '_retail_packs'] > 0
-        ? String(a[key + '_retail_packs']) : '';
+      el(key + '_packs').value = a[key + '_packs'] > 0 ? String(a[key + '_packs']) : '';
     });
 
     BONE_KEYS.forEach(function (key) {
@@ -453,7 +451,6 @@
     el('submitBtn').textContent = 'Submit cut sheet';
     el('cancelEditBtn').hidden = true;
     document.querySelectorAll('[data-toggle]').forEach(updateRowVisual);
-    ORGAN_KEYS.forEach(toggleOrganPackaging);
     el('customLabelNotesWrap').hidden = true;
     renderErrors([]);
     renderWarnings([]);

@@ -28,7 +28,7 @@ class ContractTests(unittest.TestCase):
             if key in source:
                 return True
             # The PWA derives organ keys as `<base>_packaging` / `_retail_packs`.
-            for suffix in ("_packaging", "_retail_packs"):
+            for suffix in ("_packaging", "_packs"):
                 if key.endswith(suffix) and key[:-len(suffix)] in source:
                     return True
             return False

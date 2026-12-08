@@ -133,6 +133,9 @@ begin
       if length(s) > 500 then
         raise exception 'Text too long for %', k;
       end if;
+      if right(k, 10) = '_packaging' and s not in ('bulk', 'retail', 'pet_treat') then
+        raise exception 'Invalid packaging option for %', k;
+      end if;
       if k = 'b_wing_style' and s not in ('split', 'whole') then
         raise exception 'Invalid broiler wing style';
       end if;

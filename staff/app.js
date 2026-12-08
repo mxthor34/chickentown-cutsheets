@@ -49,8 +49,8 @@
     'b_deboned_thighs', 'b_deboned_drumsticks', 'b_thighs_retail',
     'b_ground_plain_pct', 'b_sausage_hot_italian_pct',
     'b_sausage_sweet_italian_pct', 'b_sausage_breakfast_pct',
-    'b_sausage_chorizo_pct', 'b_livers_packaging', 'b_livers_retail_packs',
-    'b_hearts_packaging', 'b_hearts_retail_packs', 'b_feet', 'b_neck', 'b_stock_bag'
+    'b_sausage_chorizo_pct', 'b_livers_packaging', 'b_livers_packs',
+    'b_hearts_packaging', 'b_hearts_packs', 'b_feet', 'b_neck', 'b_stock_bag'
   ];
   var TURKEY_KEYS = [
     't_whole_turkeys', 't_full_cut', 't_breast_pack', 't_bone', 't_skin',
@@ -58,8 +58,8 @@
     't_deboned_drumsticks', 't_thighs_retail', 't_ground_plain_pct',
     't_sausage_hot_italian_pct', 't_sausage_sweet_italian_pct',
     't_sausage_breakfast_pct', 't_sausage_chorizo_pct',
-    't_livers_packaging', 't_hearts_packaging', 't_livers_retail_packs',
-    't_hearts_retail_packs', 't_feet', 't_neck', 't_giblets'
+    't_livers_packaging', 't_hearts_packaging', 't_livers_packs',
+    't_hearts_packs', 't_feet', 't_neck', 't_giblets'
   ];
   var KEY_ORDER = COMMON_KEYS.concat(BROILER_KEYS, TURKEY_KEYS);
 
@@ -87,9 +87,9 @@
     b_sausage_breakfast_pct: 'Breakfast sausage (% of birds)',
     b_sausage_chorizo_pct: 'Chorizo sausage (% of birds)',
     b_livers_packaging: 'Livers packaging',
-    b_livers_retail_packs: 'Liver retail packs (1 lb)',
+    b_livers_packs: 'Liver packs',
     b_hearts_packaging: 'Hearts packaging',
-    b_hearts_retail_packs: 'Heart retail packs (1 lb)',
+    b_hearts_packs: 'Heart packs',
     b_feet: 'Feet',
     b_neck: 'Necks',
     b_stock_bag: 'Stock bags',
@@ -111,8 +111,8 @@
     t_sausage_chorizo_pct: 'Chorizo sausage (% of birds)',
     t_livers_packaging: 'Livers packaging',
     t_hearts_packaging: 'Hearts packaging',
-    t_livers_retail_packs: 'Liver retail packs (1 lb)',
-    t_hearts_retail_packs: 'Heart retail packs (1 lb)',
+    t_livers_packs: 'Liver packs',
+    t_hearts_packs: 'Heart packs',
     t_feet: 'Feet',
     t_neck: 'Necks',
     t_giblets: 'Giblets'
@@ -124,13 +124,13 @@
     'b_deboned_thighs', 'b_deboned_drumsticks', 'b_thighs_retail',
     'b_ground_plain_pct', 'b_sausage_hot_italian_pct',
     'b_sausage_sweet_italian_pct', 'b_sausage_breakfast_pct',
-    'b_sausage_chorizo_pct', 'b_livers_retail_packs', 'b_hearts_retail_packs',
+    'b_sausage_chorizo_pct', 'b_livers_packs', 'b_hearts_packs',
     't_whole_turkeys', 't_full_cut', 't_breast_pack', 't_wings_pack',
     't_thighs_pack', 't_legs_pack', 't_deboned_thighs', 't_deboned_drumsticks',
     't_thighs_retail', 't_ground_plain_pct', 't_sausage_hot_italian_pct',
     't_sausage_sweet_italian_pct', 't_sausage_breakfast_pct',
-    't_sausage_chorizo_pct', 't_livers_retail_packs',
-    't_hearts_retail_packs'
+    't_sausage_chorizo_pct', 't_livers_packs',
+    't_hearts_packs'
   ]);
   var PACKAGING_KEYS = new Set([
     'b_livers_packaging', 'b_hearts_packaging', 't_livers_packaging', 't_hearts_packaging'
@@ -807,22 +807,27 @@
   }
 
   function buildOrgans(a, prefix) {
+    var options = {
+      bulk: '$2 per 10-lb bag',
+      retail: '$2 per 1-lb retail-ready pack',
+      pet_treat: '$4 per 4-oz dehydrated pet treat pack'
+    };
     var items = [
-      { label: 'Livers', pkg: prefix + '_livers_packaging', packs: prefix + '_livers_retail_packs' },
-      { label: 'Hearts', pkg: prefix + '_hearts_packaging', packs: prefix + '_hearts_retail_packs' }
+      { label: 'Livers', pkg: prefix + '_livers_packaging', packs: prefix + '_livers_packs' },
+      { label: 'Hearts', pkg: prefix + '_hearts_packaging', packs: prefix + '_hearts_packs' }
     ];
     var rows = items.map(function (item) {
-      var packaging = effectiveValue(item.pkg, a);
-      var retail = str(packaging).toLowerCase() === 'retail';
+      var packaging = str(effectiveValue(item.pkg, a)).toLowerCase();
+      var mode = options[packaging] ? packaging : 'bulk';
       return [
         el('strong', { text: item.label }),
-        displayValue(item.pkg, packaging),
-        retail ? num(effectiveValue(item.packs, a)) + ' retail 1-lb pack(s)' : '— (bulk, no charge)'
+        el('span', { text: options[mode] }),
+        el('span', { class: 'count', text: String(num(effectiveValue(item.packs, a))) })
       ];
     });
-    return card('Organs', 'bulk = no-charge 10 lb+ bag · retail = 1-lb packs',
-      makeTable(['Organ', 'Packaging', 'Retail packs'], rows),
-      el('p', { class: 'legend', text: 'Livers retail: $1 per 1-lb pack. Hearts retail: $2 per 1-lb pack. Bulk is a no-charge 10 lb+ bag.' })
+    return card('Organs', 'packaging option and number of packs',
+      makeTable(['Organ', 'Packaging option', '# packs'], rows),
+      el('p', { class: 'legend', text: 'Options: $2 per bulk 10-lb bag · $2 per 1-lb retail-ready pack · $4 per 4-oz dehydrated pet treat pack.' })
     );
   }
 
