@@ -44,6 +44,9 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(form.count("(+$5.00 per bird)"), 1)
         self.assertEqual(form.count("(+$2.50 per bird)"), 2)
         self.assertEqual(form.count('<p class="help small debone-hint"># Birds</p>'), 6)
+        css = read("web/styles.css")
+        self.assertIn(".help.small.debone-hint", css)
+        self.assertIn("padding-right: 11px", css)
 
     def test_whole_leg_option(self):
         form = read("web/index.html")
