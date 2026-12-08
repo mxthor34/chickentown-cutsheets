@@ -870,31 +870,25 @@
   }
 
   function buildServices(a, prefix) {
-    var full = num(effectiveValue((prefix === 'b' ? 'b_cut_full' : 't_full_cut'), a));
     var drumGrind = num(effectiveValue(prefix + '_deboned_drumsticks', a));
     var thighGrind = num(effectiveValue(prefix + '_deboned_thighs', a));
     var thighRetail = num(effectiveValue(prefix + '_thighs_retail', a));
+    var thighDeboned = thighGrind + thighRetail;
 
-    // Two pieces per bird; bone-in is the remaining full-cut birds deboned elsewhere.
-    var boneInDrums = Math.max(0, full - drumGrind) * 2;
-    var boneInThighs = Math.max(0, full - thighGrind - thighRetail) * 2;
-
-    var names = prefix === 'b'
-      ? ['Drumsticks deboned (for grinding)', 'Thighs deboned (for grinding)', 'Thighs deboned (for retail pack)']
-      : ['Drumsticks deboned (for grinding)', 'Thighs deboned (for grinding)', 'Thighs deboned (for retail pack)'];
+    // Each deboned bird yields 2 boneless pieces, split by destination.
     var rows = [
-      [names[0], drumGrind, drumGrind * 2, boneInDrums],
-      [names[1], thighGrind, thighGrind * 2, boneInThighs],
-      [names[2], thighRetail, thighRetail * 2, boneInThighs]
+      ['THIGHS', thighDeboned, thighDeboned * 2, thighGrind * 2, thighRetail * 2],
+      ['DRUMSTICKS', drumGrind, drumGrind * 2, drumGrind * 2, 0]
     ];
     return card('Deboning services — not extra birds', 'bird counts and derived piece counts',
-      el('p', { class: 'service-note', text: 'These services apply to birds already counted in the cut instructions above — do NOT add these bird counts to the bird total. Each bird yields 2 pieces: bone-in = (full-cut birds − deboned birds) × 2; boneless = deboned birds × 2. Thigh bone-in combines both grinding and retail selections.' }),
-      makeTable(['Service', '# Birds', '# PIECES BONELESS', '# PIECES BONE-IN'],
+      el('p', { class: 'service-note', text: 'These services apply to birds already counted in the cut instructions above — do NOT add these bird counts to the bird total. Each deboned bird yields 2 pieces; DEBONE (# Pieces) is split between grinding and retail packs. Thigh bird counts combine both grinding and retail selections; drumsticks are deboned for grinding only.' }),
+      makeTable(['Part', 'DEBONE (# Birds)', 'DEBONE (# Pieces)', '# PIECES (For Grinding)', '# PIECES (For Retail Packs)'],
         rows.map(function (r) {
-          return [el('span', { text: r[0] }),
+          return [el('strong', { text: r[0] }),
                   el('span', { class: 'count', text: String(r[1]) }),
                   el('span', { class: 'count', text: String(r[2]) }),
-                  el('span', { class: 'count', text: String(r[3]) })];
+                  el('span', { class: 'count', text: String(r[3]) }),
+                  el('span', { class: 'count', text: String(r[4]) })];
         }))
     );
   }

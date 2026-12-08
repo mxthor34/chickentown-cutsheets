@@ -72,9 +72,12 @@ class ContractTests(unittest.TestCase):
         self.assertIn("reject_cutsheet_edit", self.staff)
         self.assertIn("All farms", read("staff/index.html"))
         self.assertIn("CUT INSTRUCTIONS", self.staff.upper())
-        self.assertIn("# PIECES BONE-IN", self.staff)
-        self.assertIn("# PIECES BONELESS", self.staff)
-        self.assertLess(self.staff.index("# PIECES BONELESS"), self.staff.index("# PIECES BONE-IN"))
+        for header in ("DEBONE (# Birds)", "DEBONE (# Pieces)",
+                       "# PIECES (For Grinding)", "# PIECES (For Retail Packs)"):
+            self.assertIn(header, self.staff)
+        self.assertIn("'THIGHS'", self.staff)
+        self.assertIn("'DRUMSTICKS'", self.staff)
+        self.assertNotIn("# PIECES BONE-IN", self.staff)
 
     def test_bone_part_percentage_options(self):
         form = read("web/index.html")
