@@ -7,7 +7,7 @@
  * BUMP CACHE_VERSION whenever index.html, styles.css, app.js, the manifest,
  * or config.js changes, so returning visitors get the new shell.
  */
-var CACHE_VERSION = 'chickentown-cutsheets-v11';
+var CACHE_VERSION = 'chickentown-cutsheets-v12';
 
 // config.js is intentionally NOT precached: it is injected at deploy time and
 // may not exist in a local checkout. It is cached at runtime once loaded.
