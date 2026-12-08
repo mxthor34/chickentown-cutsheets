@@ -49,6 +49,9 @@ class ContractTests(unittest.TestCase):
     def test_custom_labels_note_has_no_billing_text(self):
         self.assertNotIn("Billing and pricing are handled by CPS staff", read("web/index.html"))
 
+    def test_approx_birds_has_no_hint_text(self):
+        self.assertNotIn("Whole number, 0 or more", read("web/index.html"))
+
     def test_option_lists_have_commas_between_entries(self):
         # A missing comma makes two adjacent option arrays parse as indexing.
         for source in (self.web, self.staff):
