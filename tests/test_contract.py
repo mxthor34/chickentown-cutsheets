@@ -77,7 +77,9 @@ class ContractTests(unittest.TestCase):
             self.assertIn(header, self.staff)
         self.assertIn("'THIGHS'", self.staff)
         self.assertIn("'DRUMSTICKS'", self.staff)
-        self.assertNotIn("# PIECES BONE-IN", self.staff)
+        self.assertIn("# PIECES BONE-IN", self.staff)
+        self.assertIn("Math.max(0, full - thighDeboned) * 2", self.staff)
+        self.assertIn("Math.max(0, full - drumGrind) * 2", self.staff)
 
     def test_bone_part_percentage_options(self):
         form = read("web/index.html")
