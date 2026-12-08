@@ -38,6 +38,9 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(missing_web, [], "web/app.js missing keys: %s" % missing_web)
         self.assertEqual(missing_staff, [], "staff/app.js missing keys: %s" % missing_staff)
 
+    def test_deboning_fee_shown_on_client_form(self):
+        self.assertEqual(read("web/index.html").count("(+$1.00 per bird)"), 6)
+
     def test_option_lists_have_commas_between_entries(self):
         # A missing comma makes two adjacent option arrays parse as indexing.
         for source in (self.web, self.staff):
