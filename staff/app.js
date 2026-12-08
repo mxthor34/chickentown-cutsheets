@@ -300,7 +300,7 @@
   function str(value) {
     return value == null ? '' : String(value);
   }
-  // Slaughter date -> processing lot code in YYDDD form (2026-12-07 -> 6341).
+  // Slaughter date -> processing lot code in YDDD form (2026-12-07 -> 6341).
   function julianLot(dateText) {
     var parts = str(dateText).split('-');
     if (parts.length !== 3) return '—';
@@ -312,7 +312,7 @@
     if (!year || !month || !day || parsed.getUTCFullYear() !== year ||
         parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) return '—';
     var dayOfYear = Math.floor((utc - Date.UTC(year, 0, 0)) / 86400000);
-    return String(year % 100).padStart(2, '0') + String(dayOfYear).padStart(3, '0');
+    return String(year % 10) + String(dayOfYear).padStart(3, '0');
   }
   function hasOwn(obj, key) {
     return Object.prototype.hasOwnProperty.call(obj || {}, key);

@@ -75,6 +75,7 @@ class ContractTests(unittest.TestCase):
         self.assertIn("['Farm', 'LOT #', 'Slaughter date', 'Species', 'Approx birds', 'Status', 'Contact phone']", self.staff)
         self.assertIn("function julianLot(dateText)", self.staff)
         self.assertIn("julianLot(s.date)", self.staff)
+        self.assertIn("String(year % 10) + String(dayOfYear).padStart(3, '0')", self.staff)
         for header in ("DEBONE (# Birds)", "DEBONE (# Pieces)",
                        "# PIECES (For Grinding)", "# PIECES (For Retail Packs)"):
             self.assertIn(header, self.staff)
