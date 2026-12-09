@@ -52,6 +52,12 @@
     ccp1b: 'CCP1B Antimicrobial Intervention & Fecal Inspection Log'
   };
   var INFREQUENT_TYPES = ['corrective_action', 'calibration', 'gf_sanitation', 'ccp1b'];
+  var HACCP_OBJECTIVES = {
+    pre_op: 'All equipment is disassembled, cleaned, and sanitized before production.',
+    post_op: 'All equipment is disassembled, cleaned, and sanitized after production.',
+    operational: 'Processing is performed under sanitary conditions to prevent direct and cross-contamination of the product.',
+    gf_sanitation: 'Ensure establishment grounds and facilities are maintaining less-than-daily sanitation.'
+  };
   var HACCP_ITEMS = {
     pre_op: [
       ['preop_organoleptic', 'Initial organoleptic inspection — no organic debris on surfaces or equipment; slaughter areas checked for pests'],
@@ -800,6 +806,9 @@
 
   function buildHaccpForm(type, previous) {
     var form = el('div', { class: 'haccp-form' });
+    if (HACCP_OBJECTIVES[type]) {
+      form.append(el('p', { class: 'muted haccp-objective', text: 'Objective: ' + HACCP_OBJECTIVES[type] }));
+    }
     haccpItemGroups(type).forEach(function (group) {
       if (group[0]) form.append(el('h4', { text: group[0] }));
       group[1].forEach(function (item) {
@@ -914,6 +923,9 @@
     }).forEach(function (log) {
       html.push('<h2>' + escapeHtml(log.log_date) + ' — ' +
         escapeHtml(HACCP_TITLES[log.log_type] || log.log_type) + '</h2>');
+      if (HACCP_OBJECTIVES[log.log_type]) {
+        html.push('<p><strong>Objective:</strong> ' + escapeHtml(HACCP_OBJECTIVES[log.log_type]) + '</p>');
+      }
       html.push('<p>Completed by ' + escapeHtml(log.completed_by) + ' · Initials ' +
         escapeHtml(log.initials) + ' · ' + escapeHtml(log.completed_at) +
         (log.status === 'superseded' ? ' · SUPERSEDED' : '') + '</p>');
@@ -997,6 +1009,9 @@
       var card = el('div', { class: 'card haccp-card' }, el('h3', { text: HACCP_TITLES[type] }));
       if (active) {
         var answers = active.answers || {};
+        if (HACCP_OBJECTIVES[type]) {
+          card.append(el('p', { class: 'muted haccp-objective', text: 'Objective: ' + HACCP_OBJECTIVES[type] }));
+        }
         card.append(el('p', {
           class: 'muted',
           text: 'Submitted ' + str(active.completed_at) + ' by ' + str(active.completed_by) +

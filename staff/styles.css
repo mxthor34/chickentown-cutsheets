@@ -258,6 +258,7 @@ textarea { font: inherit; }
 .haccp-infrequent summary { cursor: pointer; font-weight: 600; }
 .haccp-infrequent[open] summary { margin-bottom: .75rem; }
 .haccp-card { margin-bottom: 1rem; }
+.haccp-objective { margin: .2rem 0 .7rem; }
 .haccp-card h3 { margin-bottom: .4rem; }
 .haccp-item {
   display: flex; gap: .6rem; align-items: flex-start;

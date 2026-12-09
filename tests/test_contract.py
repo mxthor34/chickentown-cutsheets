@@ -208,6 +208,16 @@ class ContractTests(unittest.TestCase):
             self.assertIn(kind, exporter)
         self.assertNotIn("retraining or improvement noted", haccp)
         self.assertNotIn("retraining or improvement noted", exporter)
+        self.assertIn("var HACCP_OBJECTIVES", haccp)
+        for objective in (
+            "All equipment is disassembled, cleaned, and sanitized before production.",
+            "All equipment is disassembled, cleaned, and sanitized after production.",
+            "Processing is performed under sanitary conditions to prevent direct and cross-contamination of the product.",
+            "Ensure establishment grounds and facilities are maintaining less-than-daily sanitation."
+        ):
+            self.assertIn(objective, haccp)
+            self.assertIn(objective, exporter)
+        self.assertIn("<strong>Objective:</strong>", rendered)
         self.assertIn("var CCP_ROW_COUNT = 25", haccp)
         self.assertIn("ccp_rows", haccp)
         self.assertIn("ccp_rows", self.haccp_schema)
