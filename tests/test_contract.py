@@ -252,6 +252,10 @@ class ContractTests(unittest.TestCase):
         self.assertNotIn("exc.read()", open(os.path.join(os.path.dirname(ROOT),
             "rbf-daily-production/bridge/poll_submissions.py"), encoding="utf-8").read())
         self.assertIn("scrubSyncedRecord", read("web/app.js"))
+        daily = open(framework + "scripts/daily_health.sh", encoding="utf-8").read()
+        self.assertIn("health_check.sh", daily)
+        self.assertIn("check_url", daily)
+        self.assertIn("check_deploy", daily)
 
     def test_schema_has_tables_triggers_and_rls(self):
         for obj in ("cutsheet_submissions", "cutsheet_edit_requests", "cutsheet_audit",
