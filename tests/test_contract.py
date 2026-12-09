@@ -218,6 +218,14 @@ class ContractTests(unittest.TestCase):
             self.assertIn(objective, haccp)
             self.assertIn(objective, exporter)
         self.assertIn("<strong>Objective:</strong>", rendered)
+        self.assertIn("var HACCP_CRITERIA", haccp)
+        for text in (
+            "Complete spray with 500ppm PAA, with even coverage in cavity and around carcass",
+            "Spray and inspection performed for each bird, with logs and checks performed after each rack",
+            "Re-spray batch and re-check control log"
+        ):
+            self.assertIn(text, haccp)
+            self.assertIn(text, exporter)
         self.assertIn("var CCP_ROW_COUNT = 25", haccp)
         self.assertIn("ccp_rows", haccp)
         self.assertIn("ccp_rows", self.haccp_schema)

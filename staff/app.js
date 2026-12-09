@@ -58,6 +58,13 @@
     operational: 'Processing is performed under sanitary conditions to prevent direct and cross-contamination of the product.',
     gf_sanitation: 'Ensure establishment grounds and facilities are maintaining less-than-daily sanitation.'
   };
+  var HACCP_CRITERIA = {
+    ccp1b: [
+      ['Critical Limit', 'Complete spray with 500ppm PAA, with even coverage in cavity and around carcass, after visual inspection for fecal matter/ingesta. Birds are sprayed after being rinsed & inspected on the overhead conveyor. Paws are inspected for fecal matter and cooled when bird racks are filled and moved into the fridge.'],
+      ['Frequency', 'Spray and inspection performed for each bird, with logs and checks performed after each rack of birds is filled before entering cooler.'],
+      ['Deviation', 'Re-spray batch and re-check control log']
+    ]
+  };
   var HACCP_ITEMS = {
     pre_op: [
       ['preop_organoleptic', 'Initial organoleptic inspection — no organic debris on surfaces or equipment; slaughter areas checked for pests'],
@@ -804,11 +811,18 @@
       }));
   }
 
+  function appendHaccpCriteria(parent, type) {
+    (HACCP_CRITERIA[type] || []).forEach(function (entry) {
+      parent.append(el('p', { class: 'muted haccp-objective', text: entry[0] + ': ' + entry[1] }));
+    });
+  }
+
   function buildHaccpForm(type, previous) {
     var form = el('div', { class: 'haccp-form' });
     if (HACCP_OBJECTIVES[type]) {
       form.append(el('p', { class: 'muted haccp-objective', text: 'Objective: ' + HACCP_OBJECTIVES[type] }));
     }
+    appendHaccpCriteria(form, type);
     haccpItemGroups(type).forEach(function (group) {
       if (group[0]) form.append(el('h4', { text: group[0] }));
       group[1].forEach(function (item) {
@@ -926,6 +940,9 @@
       if (HACCP_OBJECTIVES[log.log_type]) {
         html.push('<p><strong>Objective:</strong> ' + escapeHtml(HACCP_OBJECTIVES[log.log_type]) + '</p>');
       }
+      (HACCP_CRITERIA[log.log_type] || []).forEach(function (entry) {
+        html.push('<p><strong>' + escapeHtml(entry[0]) + ':</strong> ' + escapeHtml(entry[1]) + '</p>');
+      });
       html.push('<p>Completed by ' + escapeHtml(log.completed_by) + ' · Initials ' +
         escapeHtml(log.initials) + ' · ' + escapeHtml(log.completed_at) +
         (log.status === 'superseded' ? ' · SUPERSEDED' : '') + '</p>');
@@ -1012,6 +1029,7 @@
         if (HACCP_OBJECTIVES[type]) {
           card.append(el('p', { class: 'muted haccp-objective', text: 'Objective: ' + HACCP_OBJECTIVES[type] }));
         }
+        appendHaccpCriteria(card, type);
         card.append(el('p', {
           class: 'muted',
           text: 'Submitted ' + str(active.completed_at) + ' by ' + str(active.completed_by) +
