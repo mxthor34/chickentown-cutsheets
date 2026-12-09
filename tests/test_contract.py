@@ -176,6 +176,18 @@ class ContractTests(unittest.TestCase):
         self.assertNotIn("text: 'N/A'", form)
         self.assertNotIn("corrective_action", form)
         self.assertIn("type === 'operational'", form)
+        import importlib.util
+        binder_path = os.path.join(os.path.dirname(ROOT), "Downloads/dashboard/repo/scripts/export_haccp_binder.py")
+        spec = importlib.util.spec_from_file_location("haccp_binder", binder_path)
+        binder_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(binder_mod)
+        sample = {"log_type": "operational", "log_date": "2026-12-01",
+                  "completed_by": "manager", "initials": "QA", "answers": {},
+                  "notes": "", "product_disposition": ""}
+        rendered = binder_mod.render("2026-12", [sample])
+        for heading in ("General", "Slaughter — CCP1B", "Pet Treat Production [VDACS]"):
+            self.assertIn("<h3>%s</h3>" % heading, rendered)
+        self.assertEqual(rendered.count("<table>"), 5)
         self.assertIn("['General', items.general]", haccp)
         for heading in ("Slaughter — CCP1B", "Debone / Further Processing / Ground Production",
                         "Bone Broth Production — CCP4B", "Pet Treat Production [VDACS]"):
