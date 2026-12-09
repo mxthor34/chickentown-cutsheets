@@ -173,9 +173,11 @@ Staff-only (manager Supabase Auth) logs based on `CPS/HACCP/PRPs.odt`:
   `staff/app.js` and `scripts/export_haccp_binder.py`. Each step is a checkbox:
   `true` means checked/completed, `false` means unchecked. There is no N/A
   option and no corrective-action field. The Operational log is grouped into a
-  General table (including `op_preshipment_review`) and four Specific sections
-  from PRPs.odt: Slaughter — CCP1B, Debone / Further Processing / Ground
-  Production, Bone Broth Production — CCP4B, and Pet Treat Production [VDACS].
+  General table and four Specific sections from PRPs.odt: Slaughter — CCP1B,
+  Debone / Further Processing / Ground Production, Bone Broth Production —
+  CCP4B, and Pet Treat Production [VDACS]. Each form has a separate
+  Pre-Shipment Review block with a `pass`/`fail` dropdown and its own initials
+  field, stored in `preshipment_result` and `preshipment_initials`.
 - Sign-off fields: `initials` and `notes` on every log; `product_disposition`
   on operational logs only. `completed_by` and `completed_at` are stamped by
   the server. The legacy `corrective_action` column remains empty.

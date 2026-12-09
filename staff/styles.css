@@ -263,6 +263,8 @@ textarea { font: inherit; }
 .haccp-item:last-of-type { border-bottom: 0; }
 .haccp-check { display: flex; gap: .6rem; align-items: flex-start; font-size: .88rem; line-height: 1.3; margin: 0; cursor: pointer; }
 .haccp-check input { margin-top: .15rem; width: 18px; height: 18px; flex: 0 0 18px; }
+.haccp-preshipment { margin-top: 1rem; padding: .75rem; border: 1px solid var(--line); border-radius: 8px; }
+.haccp-preshipment h4 { margin: 0 0 .5rem; }
 .haccp-form .field-grid { margin-top: 1rem; }
 .haccp-form .form-actions { margin-top: 1rem; }
 

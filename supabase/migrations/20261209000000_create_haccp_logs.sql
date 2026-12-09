@@ -22,6 +22,8 @@ create table if not exists public.haccp_logs (
   initials            text not null default '',
   corrective_action   text not null default '',
   product_disposition text not null default '',
+  preshipment_result  text check (preshipment_result in ('pass', 'fail')),
+  preshipment_initials text not null default '',
   notes               text not null default '',
   completed_by        text not null,
   completed_at        timestamptz not null default now(),
@@ -34,6 +36,7 @@ create table if not exists public.haccp_logs (
     length(initials) between 1 and 20 and
     length(corrective_action) <= 2000 and
     length(product_disposition) <= 200 and
+    length(preshipment_initials) <= 20 and
     length(notes) <= 1000 and
     length(answers::text) <= 20000
   )
@@ -87,7 +90,9 @@ create or replace function public.submit_haccp_log(
   p_initials text,
   p_corrective_action text default '',
   p_product_disposition text default '',
-  p_notes text default ''
+  p_notes text default '',
+  p_preshipment_result text default '',
+  p_preshipment_initials text default ''
 )
 returns uuid language plpgsql security definer set search_path = public as $$
 declare
@@ -111,13 +116,12 @@ begin
       'preop_organoleptic','preop_residue_wash','preop_thermometer_calibration',
       'preop_sanitizer_concentration','preop_equipment_disassembly',
       'preop_bleach_contact','preop_equipment_reset','preop_final_inspection',
-      'preop_lockout_tagout','preop_preshipment'
+      'preop_lockout_tagout'
     ]
     when 'post_op' then array[
       'postop_debris_removed','postop_pressure_wash','postop_detergent_wash',
       'postop_thorough_rinse','postop_bleach_contact','postop_cold_rinse',
-      'postop_equipment_reset','postop_aprons','postop_final_inspection',
-      'postop_preshipment'
+      'postop_equipment_reset','postop_aprons','postop_final_inspection'
     ]
     else array[
       'op_sanitation','op_cross_contamination','op_pre_break','op_waste',
@@ -125,8 +129,7 @@ begin
       'op_employee_health','op_slaughter_dressing','op_paw_batches',
       'op_multispecies','op_temperature_monitoring','op_product_identification',
       'op_post_processing_temp','op_broth_separated','op_broth_sealed_transport',
-      'op_broth_separated_storage','op_pet_treat_separated','op_pet_treat_sanitary',
-      'op_preshipment_review'
+      'op_broth_separated_storage','op_pet_treat_separated','op_pet_treat_sanitary'
     ]
   end;
 
@@ -145,6 +148,12 @@ begin
   if btrim(coalesce(p_initials, '')) = '' or length(p_initials) > 20 then
     raise exception 'Initials are required (1-20 characters)';
   end if;
+  if p_preshipment_result not in ('pass', 'fail') then
+    raise exception 'Pre-shipment review result must be pass or fail';
+  end if;
+  if btrim(coalesce(p_preshipment_initials, '')) = '' or length(p_preshipment_initials) > 20 then
+    raise exception 'Pre-shipment review initials are required';
+  end if;
   if length(coalesce(p_corrective_action, '')) > 2000
      or length(coalesce(p_product_disposition, '')) > 200
      or length(coalesce(p_notes, '')) > 1000 then
@@ -160,10 +169,12 @@ begin
 
   insert into public.haccp_logs (
     log_date, log_type, answers, initials, corrective_action,
-    product_disposition, notes, completed_by, supersedes
+    product_disposition, preshipment_result, preshipment_initials,
+    notes, completed_by, supersedes
   ) values (
     p_log_date, p_log_type, p_answers, btrim(p_initials),
     coalesce(p_corrective_action, ''), coalesce(p_product_disposition, ''),
+    p_preshipment_result, btrim(p_preshipment_initials),
     coalesce(p_notes, ''), coalesce(auth.email(), 'manager'), previous_id
   ) returning id into new_id;
 
@@ -177,7 +188,8 @@ alter table public.haccp_log_audit enable row level security;
 
 revoke all on public.haccp_logs, public.haccp_log_audit from anon, authenticated;
 grant select on public.haccp_logs, public.haccp_log_audit to authenticated;
-grant execute on function public.submit_haccp_log(date, text, jsonb, text, text, text, text)
+drop function if exists public.submit_haccp_log(date, text, jsonb, text, text, text, text);
+grant execute on function public.submit_haccp_log(date, text, jsonb, text, text, text, text, text, text)
   to authenticated;
 
 -- Managers and the dedicated backup account may read; only the manager can

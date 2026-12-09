@@ -57,8 +57,7 @@
       ['preop_bleach_contact', 'Cold-water rinse, full bleach spray, ~2 minute contact time, cold-water rinse'],
       ['preop_equipment_reset', 'Disassembled equipment reset for production'],
       ['preop_final_inspection', 'Final organoleptic inspection before work begins'],
-      ['preop_lockout_tagout', 'Lock-out/tag-out: equipment unplugged, conveyor breaker off, locked and tagged'],
-      ['preop_preshipment', 'Pre-shipment check completed']
+      ['preop_lockout_tagout', 'Lock-out/tag-out: equipment unplugged, conveyor breaker off, locked and tagged']
     ],
     post_op: [
       ['postop_debris_removed', 'Product debris removed; equipment requiring disassembly taken apart'],
@@ -69,8 +68,7 @@
       ['postop_cold_rinse', 'Thorough cold-water rinse removes sanitizer residue'],
       ['postop_equipment_reset', 'Equipment reassembled and reset for the next shift'],
       ['postop_aprons', 'Aprons rinsed and bleached'],
-      ['postop_final_inspection', 'Final organoleptic inspection completed'],
-      ['postop_preshipment', 'Pre-shipment check completed']
+      ['postop_final_inspection', 'Final organoleptic inspection completed']
     ],
     operational: {
       general: [
@@ -82,8 +80,7 @@
         ['op_cooler', 'Fridge/freezer temps logged; condensate monitored; racks covered; doors and handles sanitized'],
         ['op_packaging', 'Packaging materials protected in closed, sealable bins'],
         ['op_chemicals', 'Cleaning compounds, sanitizers and lubricants labeled and stored appropriately'],
-        ['op_employee_health', 'Employees instructed to report illness or conditions that could contaminate product; symptoms monitored'],
-        ['op_preshipment_review', 'Pre-shipment review completed']
+        ['op_employee_health', 'Employees instructed to report illness or conditions that could contaminate product; symptoms monitored']
       ],
       specific: {
         'Slaughter — CCP1B': [
@@ -713,6 +710,23 @@
     return el('div', { class: 'field' }, el('label', { text: label }), input);
   }
 
+  function buildPreshipmentBlock(previous) {
+    var result = el('select', { 'data-haccp-preshipment': '' },
+      el('option', { value: '', text: 'Choose…' }),
+      el('option', { value: 'pass', text: 'Pass' }),
+      el('option', { value: 'fail', text: 'Fail' }));
+    var initials = el('input', { type: 'text', 'data-haccp-preship-initials': '' });
+    if (previous) {
+      if (previous.preshipment_result) result.value = previous.preshipment_result;
+      if (previous.preshipment_initials) initials.value = previous.preshipment_initials;
+    }
+    return el('div', { class: 'haccp-preshipment' },
+      el('h4', { text: 'Pre-Shipment Review' }),
+      el('div', { class: 'field-grid' },
+        el('div', { class: 'field' }, el('label', { text: 'Pass/Fail' }), result),
+        el('div', { class: 'field' }, el('label', { text: 'Initials:' }), initials)));
+  }
+
   function buildHaccpForm(type, previous) {
     var form = el('div', { class: 'haccp-form' });
     haccpItemGroups(type).forEach(function (group) {
@@ -726,6 +740,7 @@
           el('label', { class: 'haccp-check' }, input, document.createTextNode(' ' + item[1]))));
       });
     });
+    form.append(buildPreshipmentBlock(previous));
     var fields = [haccpField('Initials', 'initials', previous ? previous.initials : '')];
     if (type === 'operational') {
       fields.push(haccpField('Product disposition', 'product_disposition',
@@ -757,10 +772,17 @@
       fields[input.getAttribute('data-haccp-field')] = input.value.trim();
     });
     if (!fields.initials) { toast('Enter your initials to sign the log.', 'error'); return; }
+    var preResult = form.querySelector('[data-haccp-preshipment]');
+    var preInitials = form.querySelector('[data-haccp-preship-initials]');
+    if (!preResult || !preResult.value || !preInitials || !preInitials.value.trim()) {
+      toast('Complete the Pre-Shipment Review result and initials.', 'error'); return;
+    }
     var body = {
       p_log_date: date, p_log_type: type, p_answers: answers,
       p_initials: fields.initials,
-      p_product_disposition: fields.product_disposition || '', p_notes: fields.notes || ''
+      p_product_disposition: fields.product_disposition || '', p_notes: fields.notes || '',
+      p_preshipment_result: preResult.value,
+      p_preshipment_initials: preInitials.value.trim()
     };
     apiFetch(SUPABASE_URL + '/rest/v1/rpc/submit_haccp_log', {
       method: 'POST', body: JSON.stringify(body)
@@ -800,6 +822,10 @@
         });
         html.push('</tbody></table>');
       });
+      html.push('<h3>Pre-Shipment Review</h3>');
+      html.push('<table><thead><tr><th>Result</th><th>Initials</th></tr></thead><tbody><tr><td>' +
+        escapeHtml(str(log.preshipment_result || '—')) + '</td><td>' +
+        escapeHtml(str(log.preshipment_initials || '—')) + '</td></tr></tbody></table>');
       if (log.log_type === 'operational') {
         html.push('<p><strong>Product disposition:</strong> ' + escapeHtml(log.product_disposition || '—') + '</p>');
       }
@@ -866,6 +892,11 @@
             return [el('span', { text: item[1] }), el('span', { text: haccpResult(answers[item[0]]) })];
           })));
         });
+        card.append(makeTable(['Pre-Shipment Review', 'Result', 'Initials'], [[
+          el('span', { text: 'Pass/Fail' }),
+          el('span', { text: str(active.preshipment_result || '—') }),
+          el('span', { text: str(active.preshipment_initials || '—') })
+        ]]));
         card.append(el('p', { class: 'legend',
           text: (type === 'operational' ? 'Product disposition: ' + str(active.product_disposition || '—') + ' · ' : '') +
             'Notes: ' + str(active.notes || '—') }));

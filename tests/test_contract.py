@@ -166,8 +166,9 @@ class ContractTests(unittest.TestCase):
         py_keys = set(re.findall(r'\("([a-z_]+)",', exporter[py_start:py_end]))
         self.assertGreater(len(js_keys), 30)
         self.assertEqual(js_keys, py_keys)
-        self.assertIn("op_preshipment_review", js_keys)
-        self.assertIn("op_preshipment_review", self.haccp_schema)
+        self.assertNotIn("op_preshipment_review", js_keys)
+        self.assertIn("p_preshipment_result", self.haccp_schema)
+        self.assertIn("preshipment_initials", self.haccp_schema)
         haccp_section = haccp[start:end]
         form_start = haccp.index("function buildHaccpForm")
         form_end = haccp.index("function submitHaccp", form_start)
@@ -187,7 +188,10 @@ class ContractTests(unittest.TestCase):
         rendered = binder_mod.render("2026-12", [sample])
         for heading in ("General", "Slaughter — CCP1B", "Pet Treat Production [VDACS]"):
             self.assertIn("<h3>%s</h3>" % heading, rendered)
-        self.assertEqual(rendered.count("<table>"), 5)
+        self.assertEqual(rendered.count("<table>"), 6)
+        self.assertIn("<h3>Pre-Shipment Review</h3>", rendered)
+        self.assertIn('data-haccp-preshipment', haccp)
+        self.assertIn("p_preshipment_initials", haccp)
         self.assertIn("['General', items.general]", haccp)
         for heading in ("Slaughter — CCP1B", "Debone / Further Processing / Ground Production",
                         "Bone Broth Production — CCP4B", "Pet Treat Production [VDACS]"):
