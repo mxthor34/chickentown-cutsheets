@@ -307,6 +307,17 @@ grant insert on public.cutsheet_submissions to anon;
 grant insert on public.cutsheet_edit_requests to anon;
 grant select on public.cutsheet_submissions, public.cutsheet_edit_requests,
                 public.cutsheet_audit to authenticated;
+-- Least privilege: functions are executable by the manager role only, never
+-- by PUBLIC/anon (Postgres grants EXECUTE to PUBLIC by default).
+revoke all on function public.approve_cutsheet_edit(uuid) from public;
+revoke all on function public.reject_cutsheet_edit(uuid, text) from public;
+revoke all on function public.approve_cutsheet_submission(uuid) from public;
+revoke all on function public.reject_cutsheet_submission(uuid, text) from public;
+revoke all on function public.is_cps_manager() from public, anon;
+revoke all on function public.can_read_cps() from public, anon;
+revoke all on function public.jsonb_object_length(jsonb) from public, anon;
+grant execute on function public.is_cps_manager() to authenticated;
+grant execute on function public.can_read_cps() to authenticated;
 grant execute on function public.approve_cutsheet_edit(uuid) to authenticated;
 grant execute on function public.reject_cutsheet_edit(uuid, text) to authenticated;
 grant execute on function public.approve_cutsheet_submission(uuid) to authenticated;

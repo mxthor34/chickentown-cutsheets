@@ -235,6 +235,16 @@ class ContractTests(unittest.TestCase):
             self.assertIn(heading, haccp)
             self.assertIn(heading, read("../Downloads/dashboard/repo/scripts/export_haccp_binder.py"))
 
+    def test_hardening_guards(self):
+        client_sw = read("web/sw.js")
+        self.assertNotIn("cache.put('config.js'", client_sw)
+        framework = os.path.dirname(ROOT) + "/Downloads/dashboard/repo/"
+        rbf_sw = open(os.path.join(os.path.dirname(ROOT), "rbf-daily-production/web/sw.js"), encoding="utf-8").read()
+        self.assertNotIn("cache.put('config.js'", rbf_sw)
+        health = open(framework + "scripts/health_check.sh", encoding="utf-8").read()
+        self.assertNotIn("/tmp/health-rbf", health)
+        self.assertIn("commonpath", open(framework + "backup/backup_supabase.py", encoding="utf-8").read())
+
     def test_schema_has_tables_triggers_and_rls(self):
         for obj in ("cutsheet_submissions", "cutsheet_edit_requests", "cutsheet_audit",
                     "log_cutsheet_change", "approve_cutsheet_edit", "reject_cutsheet_edit"):

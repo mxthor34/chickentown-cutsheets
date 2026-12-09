@@ -237,6 +237,11 @@ alter table public.haccp_log_audit enable row level security;
 revoke all on public.haccp_logs, public.haccp_log_audit from anon, authenticated;
 grant select on public.haccp_logs, public.haccp_log_audit to authenticated;
 drop function if exists public.submit_haccp_log(date, text, jsonb, text, text, text, text);
+revoke all on function public.submit_haccp_log(date, text, jsonb, text, text, text, text, text, text) from public;
+revoke all on function public.is_cps_manager() from public, anon;
+revoke all on function public.can_read_haccp() from public, anon;
+grant execute on function public.is_cps_manager() to authenticated;
+grant execute on function public.can_read_haccp() to authenticated;
 grant execute on function public.submit_haccp_log(date, text, jsonb, text, text, text, text, text, text)
   to authenticated;
 

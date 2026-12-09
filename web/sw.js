@@ -8,7 +8,7 @@
  * or config.js changes, so returning visitors get the new shell.
  */
 var CACHE_PREFIX = 'chickentown-cutsheets-';
-var CACHE_VERSION = CACHE_PREFIX + 'v26';
+var CACHE_VERSION = CACHE_PREFIX + 'v27';
 
 // config.js is intentionally NOT precached or cached at runtime: it is injected
 // at deploy time and the keys can rotate, so it must always be fetched fresh.
@@ -53,19 +53,11 @@ self.addEventListener('fetch', function (event) {
   var url = new URL(request.url);
   if (url.origin !== self.location.origin) return; // let REST calls go to the network
 
-  // Deploy-time config: bypass the SW cache AND the browser HTTP cache so
-  // rotated Supabase keys take effect immediately. The app shell is still
-  // precached; config.js was never part of that shell.
+  // Deploy-time config: always network, never cached. Rotated keys must take
+  // effect immediately; offline the app shows its config warning and keeps
+  // locally saved records/queue intact.
   if (url.pathname.split('/').pop() === 'config.js') {
-    event.respondWith(
-      fetch(request, { cache: 'no-store' }).then(function (response) {
-        if (response && response.ok) {
-          var copy = response.clone();
-          caches.open(CACHE_VERSION).then(function (cache) { cache.put('config.js', copy); });
-        }
-        return response;
-      }).catch(function () { return caches.match('config.js'); })
-    );
+    event.respondWith(fetch(request, { cache: 'no-store' }));
     return;
   }
 
