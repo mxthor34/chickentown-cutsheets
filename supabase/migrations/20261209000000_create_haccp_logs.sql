@@ -96,7 +96,6 @@ declare
   v jsonb;
   previous_id uuid;
   new_id uuid;
-  failures integer := 0;
 begin
   if not public.is_cps_manager() then raise exception 'Not authorized'; end if;
   if p_log_type not in ('pre_op', 'operational', 'post_op') then
@@ -126,7 +125,8 @@ begin
       'op_employee_health','op_slaughter_dressing','op_paw_batches',
       'op_multispecies','op_temperature_monitoring','op_product_identification',
       'op_post_processing_temp','op_broth_separated','op_broth_sealed_transport',
-      'op_broth_separated_storage','op_pet_treat_separated','op_pet_treat_sanitary'
+      'op_broth_separated_storage','op_pet_treat_separated','op_pet_treat_sanitary',
+      'op_preshipment_review'
     ]
   end;
 
@@ -138,12 +138,8 @@ begin
   end if;
   for k, v in select key, value from jsonb_each(p_answers) loop
     if not (k = any(allowed)) then raise exception 'Unknown checklist item %', k; end if;
-    if jsonb_typeof(v) = 'boolean' then
-      if (v::boolean) = false then failures := failures + 1; end if;
-    elsif jsonb_typeof(v) = 'string' and v #>> '{}' = 'na' then
-      null;
-    else
-      raise exception 'Invalid value for checklist item %', k;
+    if jsonb_typeof(v) <> 'boolean' then
+      raise exception 'Checklist item % must be a checkbox value', k;
     end if;
   end loop;
   if btrim(coalesce(p_initials, '')) = '' or length(p_initials) > 20 then
@@ -153,9 +149,6 @@ begin
      or length(coalesce(p_product_disposition, '')) > 200
      or length(coalesce(p_notes, '')) > 1000 then
     raise exception 'HACCP log text exceeds maximum length';
-  end if;
-  if failures > 0 and btrim(coalesce(p_corrective_action, '')) = '' then
-    raise exception 'Corrective action is required when an item fails';
   end if;
 
   select id into previous_id from public.haccp_logs

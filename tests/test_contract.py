@@ -166,6 +166,18 @@ class ContractTests(unittest.TestCase):
         py_keys = set(re.findall(r'\("([a-z_]+)",', exporter[py_start:py_end]))
         self.assertGreater(len(js_keys), 30)
         self.assertEqual(js_keys, py_keys)
+        self.assertIn("op_preshipment_review", js_keys)
+        self.assertIn("op_preshipment_review", self.haccp_schema)
+        haccp_section = haccp[start:end]
+        form_start = haccp.index("function buildHaccpForm")
+        form_end = haccp.index("function submitHaccp", form_start)
+        form = haccp[form_start:form_end]
+        self.assertIn("type: 'checkbox'", form)
+        self.assertNotIn("text: 'N/A'", form)
+        self.assertNotIn("corrective_action", form)
+        self.assertIn("type === 'operational'", form)
+        self.assertIn("['General', items.general]", haccp)
+        self.assertIn("['Specific', items.specific]", haccp)
 
     def test_schema_has_tables_triggers_and_rls(self):
         for obj in ("cutsheet_submissions", "cutsheet_edit_requests", "cutsheet_audit",

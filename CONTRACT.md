@@ -170,10 +170,13 @@ Staff-only (manager Supabase Auth) logs based on `CPS/HACCP/PRPs.odt`:
   per date and type; a correction marks the old row `superseded` and inserts a
   new row linked by `supersedes`.
 - Check answers are JSONB keyed by the checklist item names defined in
-  `staff/app.js` and `scripts/export_haccp_binder.py`. Values are `true` (OK),
-  `false` (FAIL) or `"na"`. A FAIL requires a corrective action.
-- Sign-off fields: `initials`, `corrective_action`, `product_disposition`,
-  `notes`; `completed_by` and `completed_at` are stamped by the server.
+  `staff/app.js` and `scripts/export_haccp_binder.py`. Each step is a checkbox:
+  `true` means checked/completed, `false` means unchecked. There is no N/A
+  option and no corrective-action field. Operational checks are grouped into
+  General and Specific tables and include `op_preshipment_review`.
+- Sign-off fields: `initials` and `notes` on every log; `product_disposition`
+  on operational logs only. `completed_by` and `completed_at` are stamped by
+  the server. The legacy `corrective_action` column remains empty.
 - Write path: `POST {URL}/rest/v1/rpc/submit_haccp_log` with
   `p_log_date`, `p_log_type`, `p_answers`, `p_initials`, `p_corrective_action`,
   `p_product_disposition`, `p_notes`. The RPC rejects non-managers and

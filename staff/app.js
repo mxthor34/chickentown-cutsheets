@@ -72,28 +72,33 @@
       ['postop_final_inspection', 'Final organoleptic inspection completed'],
       ['postop_preshipment', 'Pre-shipment check completed']
     ],
-    operational: [
-      ['op_sanitation', 'GENERAL — Hands, arms, utensils, dip cups, tools, cutting boards and work surfaces clean and sanitized'],
-      ['op_cross_contamination', 'GENERAL — Outer garments hung and clean; re-entry hand wash/boot dip/apron; hair and beard nets; no food or personal items in processing area'],
-      ['op_pre_break', 'GENERAL — Pre-break: major solids removed, equipment disassembled or refrigerated, surfaces rinsed and sanitized with 200 ppm bleach'],
-      ['op_waste', 'GENERAL — Waste removed from processing areas as needed'],
-      ['op_allergen_control', 'GENERAL — Allergen-free products first; color-coded storage and handling per Allergen Plan'],
-      ['op_cooler', 'GENERAL — Fridge/freezer temps logged; condensate monitored; racks covered; doors and handles sanitized'],
-      ['op_packaging', 'GENERAL — Packaging materials protected in closed, sealable bins'],
-      ['op_chemicals', 'GENERAL — Cleaning compounds, sanitizers and lubricants labeled and stored appropriately'],
-      ['op_employee_health', 'GENERAL — Employees instructed to report illness or conditions that could contaminate product; symptoms monitored'],
-      ['op_slaughter_dressing', 'SPECIFIC — CCP1B: sanitary dressing during vent opening and viscera separation'],
-      ['op_paw_batches', 'SPECIFIC — Paw batches rinsed and inspected; condemned birds trigger disposal of associated batch'],
-      ['op_multispecies', 'SPECIFIC — Cones, plucker, shackles, surfaces and utensils washed between species'],
-      ['op_temperature_monitoring', 'SPECIFIC — Indicator bird, organ and paw probed during cooling (carcass 40°F/16 h; organs and paws 44°F/4 h)'],
-      ['op_product_identification', 'SPECIFIC — Batch and producer ID on whiteboards and lids; WIP and stored product identified'],
-      ['op_post_processing_temp', 'SPECIFIC — Indicator product probed; product does not exceed 60°F before re-cooling or freezing'],
-      ['op_broth_separated', 'SPECIFIC — CCP4B: broth production and pouring in RTE zone with boot dip, RPE-designated attire and air-lock'],
-      ['op_broth_sealed_transport', 'SPECIFIC — RTE broth individually sealed, boxed and covered for freezer transport'],
-      ['op_broth_separated_storage', 'SPECIFIC — RTE broth stored separately from RTC product in marked space'],
-      ['op_pet_treat_separated', 'SPECIFIC — Pet treats spatially separated from USDA product; surfaces sanitized before USDA use'],
-      ['op_pet_treat_sanitary', 'SPECIFIC — Pet treats produced sanitarily; equipment washed and sanitized after each run']
-    ]
+    operational: {
+      general: [
+        ['op_sanitation', 'Hands, arms, utensils, dip cups, tools, cutting boards and work surfaces clean and sanitized'],
+        ['op_cross_contamination', 'Outer garments hung and clean; re-entry hand wash/boot dip/apron; hair and beard nets; no food or personal items in processing area'],
+        ['op_pre_break', 'Pre-break: major solids removed, equipment disassembled or refrigerated, surfaces rinsed and sanitized with 200 ppm bleach'],
+        ['op_waste', 'Waste removed from processing areas as needed'],
+        ['op_allergen_control', 'Allergen-free products first; color-coded storage and handling per Allergen Plan'],
+        ['op_cooler', 'Fridge/freezer temps logged; condensate monitored; racks covered; doors and handles sanitized'],
+        ['op_packaging', 'Packaging materials protected in closed, sealable bins'],
+        ['op_chemicals', 'Cleaning compounds, sanitizers and lubricants labeled and stored appropriately'],
+        ['op_employee_health', 'Employees instructed to report illness or conditions that could contaminate product; symptoms monitored'],
+        ['op_preshipment_review', 'Pre-shipment review completed']
+      ],
+      specific: [
+        ['op_slaughter_dressing', 'CCP1B: sanitary dressing during vent opening and viscera separation'],
+        ['op_paw_batches', 'Paw batches rinsed and inspected; condemned birds trigger disposal of associated batch'],
+        ['op_multispecies', 'Cones, plucker, shackles, surfaces and utensils washed between species'],
+        ['op_temperature_monitoring', 'Indicator bird, organ and paw probed during cooling (carcass 40°F/16 h; organs and paws 44°F/4 h)'],
+        ['op_product_identification', 'Batch and producer ID on whiteboards and lids; WIP and stored product identified'],
+        ['op_post_processing_temp', 'Indicator product probed; product does not exceed 60°F before re-cooling or freezing'],
+        ['op_broth_separated', 'CCP4B: broth production and pouring in RTE zone with boot dip, RTE attire and air-lock'],
+        ['op_broth_sealed_transport', 'RTE broth individually sealed, boxed and covered for freezer transport'],
+        ['op_broth_separated_storage', 'RTE broth stored separately from RTC product in a marked space'],
+        ['op_pet_treat_separated', 'Pet treats spatially separated from USDA product; surfaces sanitized before USDA use'],
+        ['op_pet_treat_sanitary', 'Pet treats produced sanitarily; equipment washed and sanitized after each run']
+      ]
+    }
   };
   var HACCP_TYPES = ['pre_op', 'operational', 'post_op'];
 
@@ -676,10 +681,16 @@
   }
 
   function haccpResult(value) {
-    if (value === true || value === 'ok') return 'OK';
-    if (value === false || value === 'fail') return 'FAIL';
-    if (value === 'na') return 'N/A';
+    if (value === true) return 'Done';
+    if (value === false) return 'Not done';
     return '—';
+  }
+
+  function haccpItemGroups(type) {
+    var items = HACCP_ITEMS[type];
+    return Array.isArray(items)
+      ? [[null, items]]
+      : [['General', items.general], ['Specific', items.specific]];
   }
 
   function haccpField(label, key, value, multiline) {
@@ -692,26 +703,24 @@
 
   function buildHaccpForm(type, previous) {
     var form = el('div', { class: 'haccp-form' });
-    HACCP_ITEMS[type].forEach(function (item) {
-      var select = el('select', { class: 'haccp-select', 'data-haccp-item': item[0] },
-        el('option', { value: '', text: 'Choose…' }),
-        el('option', { value: 'ok', text: 'OK' }),
-        el('option', { value: 'fail', text: 'Fail' }),
-        el('option', { value: 'na', text: 'N/A' }));
-      if (previous && previous.answers && hasOwn(previous.answers, item[0])) {
-        var saved = haccpResult(previous.answers[item[0]]);
-        select.value = saved === 'OK' ? 'ok' : (saved === 'FAIL' ? 'fail' : 'na');
-      }
-      form.append(el('div', { class: 'haccp-item' },
-        el('label', { text: item[1] }), select));
+    haccpItemGroups(type).forEach(function (group) {
+      if (group[0]) form.append(el('h4', { text: group[0] }));
+      group[1].forEach(function (item) {
+        var input = el('input', { type: 'checkbox', 'data-haccp-item': item[0] });
+        if (previous && previous.answers && hasOwn(previous.answers, item[0])) {
+          input.checked = previous.answers[item[0]] === true;
+        }
+        form.append(el('div', { class: 'haccp-item' },
+          el('label', { class: 'haccp-check' }, input, document.createTextNode(' ' + item[1]))));
+      });
     });
-    form.append(el('div', { class: 'field-grid' },
-      haccpField('Initials', 'initials', previous ? previous.initials : ''),
-      haccpField('Corrective action (required for any Fail)', 'corrective_action',
-        previous ? previous.corrective_action : '', true),
-      haccpField('Product disposition', 'product_disposition',
-        previous ? previous.product_disposition : ''),
-      haccpField('Notes', 'notes', previous ? previous.notes : '', true)));
+    var fields = [haccpField('Initials', 'initials', previous ? previous.initials : '')];
+    if (type === 'operational') {
+      fields.push(haccpField('Product disposition', 'product_disposition',
+        previous ? previous.product_disposition : ''));
+    }
+    fields.push(haccpField('Notes', 'notes', previous ? previous.notes : '', true));
+    form.append(el('div', { class: 'field-grid' }, fields));
     form.append(el('div', { class: 'form-actions' },
       el('button', {
         type: 'button', class: 'btn btn-primary',
@@ -725,12 +734,11 @@
     var date = haccpDateValue();
     var answers = {};
     var incomplete = false;
-    Array.prototype.forEach.call(form.querySelectorAll('[data-haccp-item]'), function (select) {
-      if (!select.value) { incomplete = true; return; }
-      answers[select.getAttribute('data-haccp-item')] =
-        select.value === 'na' ? 'na' : select.value === 'ok';
+    Array.prototype.forEach.call(form.querySelectorAll('[data-haccp-item]'), function (input) {
+      answers[input.getAttribute('data-haccp-item')] = input.checked;
+      if (!input.checked) incomplete = true;
     });
-    if (incomplete) { toast('Complete every checklist item before submitting.', 'error'); return; }
+    if (incomplete) { toast('Check every completed item before submitting.', 'error'); return; }
     if (previous && !str(els.haccpDate.value)) { toast('Select a date before submitting.', 'error'); return; }
     var fields = {};
     Array.prototype.forEach.call(form.querySelectorAll('[data-haccp-field]'), function (input) {
@@ -739,7 +747,7 @@
     if (!fields.initials) { toast('Enter your initials to sign the log.', 'error'); return; }
     var body = {
       p_log_date: date, p_log_type: type, p_answers: answers,
-      p_initials: fields.initials, p_corrective_action: fields.corrective_action || '',
+      p_initials: fields.initials,
       p_product_disposition: fields.product_disposition || '', p_notes: fields.notes || ''
     };
     apiFetch(SUPABASE_URL + '/rest/v1/rpc/submit_haccp_log', {
@@ -771,14 +779,18 @@
         escapeHtml(log.initials) + ' · ' + escapeHtml(log.completed_at) +
         (log.status === 'superseded' ? ' · SUPERSEDED' : '') + '</p>');
       var answers = log.answers || {};
-      html.push('<table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>');
-      (HACCP_ITEMS[log.log_type] || []).forEach(function (item) {
-        html.push('<tr><td>' + escapeHtml(item[1]) + '</td><td>' +
-          escapeHtml(haccpResult(answers[item[0]])) + '</td></tr>');
+      haccpItemGroups(log.log_type).forEach(function (group) {
+        if (group[0]) html.push('<h3>' + escapeHtml(group[0]) + '</h3>');
+        html.push('<table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>');
+        group[1].forEach(function (item) {
+          html.push('<tr><td>' + escapeHtml(item[1]) + '</td><td>' +
+            escapeHtml(haccpResult(answers[item[0]])) + '</td></tr>');
+        });
+        html.push('</tbody></table>');
       });
-      html.push('</tbody></table>');
-      html.push('<p><strong>Corrective action:</strong> ' + escapeHtml(log.corrective_action || '—') + '</p>');
-      html.push('<p><strong>Product disposition:</strong> ' + escapeHtml(log.product_disposition || '—') + '</p>');
+      if (log.log_type === 'operational') {
+        html.push('<p><strong>Product disposition:</strong> ' + escapeHtml(log.product_disposition || '—') + '</p>');
+      }
       html.push('<p><strong>Notes:</strong> ' + escapeHtml(log.notes || '—') + '</p>');
     });
     html.push('</body></html>');
@@ -831,18 +843,20 @@
       var card = el('div', { class: 'card haccp-card' }, el('h3', { text: HACCP_TITLES[type] }));
       if (active) {
         var answers = active.answers || {};
-        var rows = (HACCP_ITEMS[type] || []).map(function (item) {
-          return [el('span', { text: item[1] }), el('span', { text: haccpResult(answers[item[0]]) })];
-        });
         card.append(el('p', {
           class: 'muted',
           text: 'Submitted ' + str(active.completed_at) + ' by ' + str(active.completed_by) +
             ' · Initials ' + str(active.initials)
         }));
-        card.append(makeTable(['Check', 'Result'], rows));
-        card.append(el('p', { class: 'legend', text: 'Corrective action: ' + str(active.corrective_action || '—') +
-          ' · Product disposition: ' + str(active.product_disposition || '—') +
-          ' · Notes: ' + str(active.notes || '—') }));
+        haccpItemGroups(type).forEach(function (group) {
+          if (group[0]) card.append(el('h4', { text: group[0] }));
+          card.append(makeTable(['Check', 'Result'], group[1].map(function (item) {
+            return [el('span', { text: item[1] }), el('span', { text: haccpResult(answers[item[0]]) })];
+          })));
+        });
+        card.append(el('p', { class: 'legend',
+          text: (type === 'operational' ? 'Product disposition: ' + str(active.product_disposition || '—') + ' · ' : '') +
+            'Notes: ' + str(active.notes || '—') }));
         card.append(el('div', { class: 'form-actions' },
           el('button', {
             type: 'button', class: 'btn btn-secondary', text: 'Download log',
