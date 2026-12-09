@@ -204,6 +204,10 @@ class ContractTests(unittest.TestCase):
             self.assertIn(kind, exporter)
         self.assertNotIn("retraining or improvement noted", haccp)
         self.assertNotIn("retraining or improvement noted", exporter)
+        self.assertIn("var CCP_ROW_COUNT = 25", haccp)
+        self.assertIn("ccp_rows", haccp)
+        self.assertIn("ccp_rows", self.haccp_schema)
+        self.assertIn("ccp_rows", exporter)
         for heading in ("Slaughter — CCP1B", "Debone / Further Processing / Ground Production",
                         "Bone Broth Production — CCP4B", "Pet Treat Production [VDACS]"):
             self.assertIn(heading, haccp)

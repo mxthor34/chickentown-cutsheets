@@ -137,13 +137,9 @@
     ['gf_cooler_freezer', 'Freezer/refrigeration organized, labeled, off floor, clean'],
     ['gf_compost', 'Organic waste composted properly with sufficient carbon material']
   ];
-  HACCP_ITEMS.ccp1b = [
-    ['ccp_time', 'Time of check', 'text'],
-    ['ccp_visual_pass', 'Visual inspection for fecal matter/ingesta passed', 'bool'],
-    ['ccp_spray_complete', 'Complete 500 ppm PAA spray with even cavity/carcass coverage', 'bool'],
-    ['ccp_rack', 'Rack #', 'text'],
-    ['ccp_feet_bin', 'Feet bin', 'text']
-  ];
+  // CCP1B is a multi-row table rather than a fixed checklist.
+  HACCP_ITEMS.ccp1b = [];
+  var CCP_ROW_COUNT = 25;
 
   var HACCP_TYPES = ['pre_op', 'operational', 'post_op'];
 
@@ -767,6 +763,41 @@
         el('div', { class: 'field' }, el('label', { text: 'Initials:' }), initials)));
   }
 
+  function ccpRow(values) {
+    values = values || {};
+    function check(key) {
+      return el('input', { type: 'checkbox', 'data-ccp-field': key,
+        checked: values[key] === true });
+    }
+    var time = el('input', { type: 'time', 'data-ccp-field': 'time' });
+    if (values.time) time.value = String(values.time);
+    var rack = el('input', { type: 'text', 'data-ccp-field': 'rack' });
+    if (values.rack) rack.value = String(values.rack);
+    return el('tr', { 'data-ccp-row': '' },
+      el('td', {}, time), el('td', {}, check('visual')),
+      el('td', {}, check('spray')), el('td', {}, rack), el('td', {}, check('feet_bin')));
+  }
+
+  function buildCcpRows(previous) {
+    var body = el('tbody');
+    var rows = previous && previous.answers && Array.isArray(previous.answers.ccp_rows)
+      ? previous.answers.ccp_rows : [];
+    for (var i = 0; i < Math.max(CCP_ROW_COUNT, rows.length); i++) {
+      body.append(ccpRow(rows[i]));
+    }
+    var table = el('table', { class: 'data-table compact ccp-table' },
+      el('thead', {}, el('tr', {},
+        ['Time', 'Visual inspection', 'PAA spray', 'Rack #', 'Feet bin'].map(function (h) {
+          return el('th', { text: h });
+        }))),
+      body);
+    return el('div', { class: 'table-wrap' }, table,
+      el('button', {
+        type: 'button', class: 'btn btn-secondary btn-small', text: 'Add row',
+        onclick: function () { body.append(ccpRow()); }
+      }));
+  }
+
   function buildHaccpForm(type, previous) {
     var form = el('div', { class: 'haccp-form' });
     haccpItemGroups(type).forEach(function (group) {
@@ -793,6 +824,7 @@
     }
     fields.push(haccpField('Notes', 'notes', previous ? previous.notes : '', true));
     form.append(el('div', { class: 'field-grid' }, fields));
+    if (type === 'ccp1b') form.append(buildCcpRows(previous));
     form.append(buildPreshipmentBlock(previous));
     form.append(el('div', { class: 'form-actions' },
       el('button', {
@@ -814,6 +846,16 @@
     Array.prototype.forEach.call(form.querySelectorAll('[data-haccp-answer]'), function (input) {
       answers[input.getAttribute('data-haccp-answer')] = input.value.trim();
     });
+    if (type === 'ccp1b') {
+      answers.ccp_rows = Array.prototype.map.call(form.querySelectorAll('[data-ccp-row]'), function (row) {
+        function value(key) { return row.querySelector('[data-ccp-field="' + key + '"]'); }
+        return {
+          time: value('time').value, visual: value('visual').checked,
+          spray: value('spray').checked, rack: value('rack').value.trim(),
+          feet_bin: value('feet_bin').checked
+        };
+      });
+    }
     if (incomplete && HACCP_TYPES.indexOf(type) !== -1) {
       toast('Check every completed item before submitting.', 'error'); return;
     }
@@ -845,6 +887,18 @@
     });
   }
 
+  function ccpRowsTable(rows) {
+    rows = Array.isArray(rows) ? rows : [];
+    return makeTable(['Time', 'Visual inspection', 'PAA spray', 'Rack #', 'Feet bin'],
+      rows.map(function (row) {
+        return [el('span', { text: str(row.time || '—') }),
+                el('span', { text: haccpResult(row.visual) }),
+                el('span', { text: haccpResult(row.spray) }),
+                el('span', { text: str(row.rack || '—') }),
+                el('span', { text: haccpResult(row.feet_bin) })];
+      }));
+  }
+
   function haccpHtml(logs) {
     var html = ['<!doctype html><html lang="en"><head><meta charset="utf-8">',
       '<title>Chickentown HACCP logs</title><style>',
@@ -873,6 +927,17 @@
         });
         html.push('</tbody></table>');
       });
+      if (log.log_type === 'ccp1b') {
+        html.push('<table><thead><tr><th>Time</th><th>Visual inspection</th><th>PAA spray</th><th>Rack #</th><th>Feet bin</th></tr></thead><tbody>');
+        (Array.isArray(answers.ccp_rows) ? answers.ccp_rows : []).forEach(function (row) {
+          html.push('<tr><td>' + escapeHtml(str(row.time || '—')) + '</td><td>' +
+            escapeHtml(haccpResult(row.visual)) + '</td><td>' +
+            escapeHtml(haccpResult(row.spray)) + '</td><td>' +
+            escapeHtml(str(row.rack || '—')) + '</td><td>' +
+            escapeHtml(haccpResult(row.feet_bin)) + '</td></tr>');
+        });
+        html.push('</tbody></table>');
+      }
       if (log.log_type === 'operational') {
         html.push('<p><strong>Product disposition:</strong> ' + escapeHtml(log.product_disposition || '—') + '</p>');
       }
@@ -943,6 +1008,7 @@
             return [el('span', { text: item[1] }), el('span', { text: haccpResult(answers[item[0]]) })];
           })));
         });
+        if (type === 'ccp1b') card.append(ccpRowsTable(answers.ccp_rows));
         card.append(el('p', { class: 'legend',
           text: (type === 'operational' ? 'Product disposition: ' + str(active.product_disposition || '—') + ' · ' : '') +
             'Notes: ' + str(active.notes || '—') }));

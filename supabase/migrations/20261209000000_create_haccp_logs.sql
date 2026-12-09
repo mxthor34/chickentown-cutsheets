@@ -100,6 +100,8 @@ declare
   allowed text[];
   k text;
   v jsonb;
+  row_data jsonb;
+  i integer;
   previous_id uuid;
   new_id uuid;
 begin
@@ -143,9 +145,7 @@ begin
       'gf_walls_floor_ceiling','gf_cleanliness','gf_vermin','gf_lighting',
       'gf_ventilation','gf_plumbing','gf_locker_toilet','gf_cooler_freezer','gf_compost'
     ]
-    when 'ccp1b' then array[
-      'ccp_time','ccp_visual_pass','ccp_spray_complete','ccp_rack','ccp_feet_bin'
-    ]
+    when 'ccp1b' then array['ccp_rows']
     else array[]::text[]
   end;
 
@@ -157,6 +157,33 @@ begin
   end if;
   for k, v in select key, value from jsonb_each(p_answers) loop
     if not (k = any(allowed)) then raise exception 'Unknown checklist item %', k; end if;
+    if k = 'ccp_rows' then
+      if jsonb_typeof(v) <> 'array' or jsonb_array_length(v) < 1 or jsonb_array_length(v) > 100 then
+        raise exception 'CCP1B rows must be an array of 1-100 entries';
+      end if;
+      for i in 0..jsonb_array_length(v) - 1 loop
+        row_data := v -> i;
+        if jsonb_typeof(row_data) <> 'object' then
+          raise exception 'CCP1B row % must be an object', i + 1;
+        end if;
+        if exists (select 1 from jsonb_each(row_data)
+                   where key not in ('time', 'visual', 'spray', 'rack', 'feet_bin')) then
+          raise exception 'Invalid field in CCP1B row %', i + 1;
+        end if;
+        if jsonb_typeof(row_data -> 'time') <> 'string'
+           or length(coalesce(row_data ->> 'time', '')) > 50
+           or jsonb_typeof(row_data -> 'rack') <> 'string'
+           or length(coalesce(row_data ->> 'rack', '')) > 50 then
+          raise exception 'Invalid time or rack in CCP1B row %', i + 1;
+        end if;
+        if jsonb_typeof(row_data -> 'visual') <> 'boolean'
+           or jsonb_typeof(row_data -> 'spray') <> 'boolean'
+           or jsonb_typeof(row_data -> 'feet_bin') <> 'boolean' then
+          raise exception 'Invalid checkbox value in CCP1B row %', i + 1;
+        end if;
+      end loop;
+      continue;
+    end if;
     if p_log_type in ('pre_op', 'operational', 'post_op') then
       if jsonb_typeof(v) <> 'boolean' then
         raise exception 'Checklist item % must be a checkbox value', k;

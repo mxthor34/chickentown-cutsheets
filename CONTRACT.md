@@ -175,7 +175,10 @@ Staff-only (manager Supabase Auth) logs based on `CPS/HACCP/PRPs.odt`:
   option and no corrective-action field. The Operational log is grouped into a
   General table and four Specific sections from PRPs.odt: Slaughter — CCP1B,
   Debone / Further Processing / Ground Production, Bone Broth Production —
-  CCP4B, and Pet Treat Production [VDACS]. Each form has a separate
+  CCP4B, and Pet Treat Production [VDACS]. The CCP1B log is a multi-row table
+  (at least 25 rows) stored under `answers.ccp_rows`; each row has `time`,
+  `visual`, `spray`, `rack` and `feet_bin`, and the server accepts 1-100 rows.
+  Each form has a separate
   Pre-Shipment Review block with a `pass`/`fail` dropdown and its own initials
   field, stored in `preshipment_result` and `preshipment_initials`.
 - Sign-off fields: `initials` and `notes` on every log; `product_disposition`
