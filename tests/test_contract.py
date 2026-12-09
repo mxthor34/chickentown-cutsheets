@@ -177,7 +177,10 @@ class ContractTests(unittest.TestCase):
         self.assertNotIn("corrective_action", form)
         self.assertIn("type === 'operational'", form)
         self.assertIn("['General', items.general]", haccp)
-        self.assertIn("['Specific', items.specific]", haccp)
+        for heading in ("Slaughter — CCP1B", "Debone / Further Processing / Ground Production",
+                        "Bone Broth Production — CCP4B", "Pet Treat Production [VDACS]"):
+            self.assertIn(heading, haccp)
+            self.assertIn(heading, read("../Downloads/dashboard/repo/scripts/export_haccp_binder.py"))
 
     def test_schema_has_tables_triggers_and_rls(self):
         for obj in ("cutsheet_submissions", "cutsheet_edit_requests", "cutsheet_audit",

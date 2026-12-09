@@ -85,19 +85,28 @@
         ['op_employee_health', 'Employees instructed to report illness or conditions that could contaminate product; symptoms monitored'],
         ['op_preshipment_review', 'Pre-shipment review completed']
       ],
-      specific: [
-        ['op_slaughter_dressing', 'CCP1B: sanitary dressing during vent opening and viscera separation'],
-        ['op_paw_batches', 'Paw batches rinsed and inspected; condemned birds trigger disposal of associated batch'],
-        ['op_multispecies', 'Cones, plucker, shackles, surfaces and utensils washed between species'],
-        ['op_temperature_monitoring', 'Indicator bird, organ and paw probed during cooling (carcass 40°F/16 h; organs and paws 44°F/4 h)'],
-        ['op_product_identification', 'Batch and producer ID on whiteboards and lids; WIP and stored product identified'],
-        ['op_post_processing_temp', 'Indicator product probed; product does not exceed 60°F before re-cooling or freezing'],
-        ['op_broth_separated', 'CCP4B: broth production and pouring in RTE zone with boot dip, RTE attire and air-lock'],
-        ['op_broth_sealed_transport', 'RTE broth individually sealed, boxed and covered for freezer transport'],
-        ['op_broth_separated_storage', 'RTE broth stored separately from RTC product in a marked space'],
-        ['op_pet_treat_separated', 'Pet treats spatially separated from USDA product; surfaces sanitized before USDA use'],
-        ['op_pet_treat_sanitary', 'Pet treats produced sanitarily; equipment washed and sanitized after each run']
-      ]
+      specific: {
+        'Slaughter — CCP1B': [
+          ['op_slaughter_dressing', 'Sanitary dressing adherence during vent opening and viscera separation'],
+          ['op_paw_batches', 'Paw batches rinsed and inspected; condemned birds trigger disposal of associated batch'],
+          ['op_multispecies', 'Cones, plucker, shackles, surfaces and utensils washed between species'],
+          ['op_temperature_monitoring', 'Indicator bird, organ and paw probed during cooling (carcass 40°F/16 h; organs and paws 44°F/4 h)']
+        ],
+        'Debone / Further Processing / Ground Production': [
+          ['op_product_identification', 'Batch and producer ID on whiteboards and lids; WIP and stored product identified'],
+          ['op_post_processing_temp', 'Indicator product probed; product does not exceed 60°F before re-cooling or freezing']
+        ],
+        'Bone Broth Production — CCP4B': [
+          ['op_broth_separated', 'Broth production and pouring in RTE zone with boot dip, RTE attire and air-lock'],
+          ['op_broth_sealed_transport', 'RTE broth individually sealed, boxed and covered for freezer transport'],
+          ['op_broth_separated_storage', 'RTE broth stored separately from RTC product in a marked space']
+        ],
+        'Pet Treat Production [VDACS]': [
+          ['op_pet_treat_separated', 'Pet treats spatially separated from USDA product; surfaces sanitized before USDA use'],
+          ['op_pet_treat_sanitary', 'Pet treats produced sanitarily; equipment washed and sanitized after each run']
+        ]
+      }
+
     }
   };
   var HACCP_TYPES = ['pre_op', 'operational', 'post_op'];
@@ -688,9 +697,12 @@
 
   function haccpItemGroups(type) {
     var items = HACCP_ITEMS[type];
-    return Array.isArray(items)
-      ? [[null, items]]
-      : [['General', items.general], ['Specific', items.specific]];
+    if (Array.isArray(items)) return [[null, items]];
+    var groups = [['General', items.general]];
+    Object.keys(items.specific).forEach(function (title) {
+      groups.push([title, items.specific[title]]);
+    });
+    return groups;
   }
 
   function haccpField(label, key, value, multiline) {
