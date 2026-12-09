@@ -183,7 +183,9 @@ Staff-only (manager Supabase Auth) logs based on `CPS/HACCP/PRPs.odt`:
   field, stored in `preshipment_result` and `preshipment_initials`.
 - Objective text from PRPs.odt is displayed beneath the log header for Pre-Op,
   Post-Op, Operational and Establishment/Grounds/Facilities logs; other logs
-  have no Objective line in the source document and display none.
+  have no Objective line in the source document and display none. The CCP1B
+  log instead displays its Critical Limit, Frequency and Deviation text beneath
+  its header.
 - Sign-off fields: `initials` and `notes` on every log; `product_disposition`
   on operational logs only. `completed_by` and `completed_at` are stamped by
   the server. The legacy `corrective_action` column remains empty.
