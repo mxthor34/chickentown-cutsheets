@@ -3,6 +3,17 @@
 -- SOP Logs). Records are append-only: submitting a correction supersedes the
 -- previous log and writes an audit entry. Anon clients have no access at all.
 
+-- Deployed after the cut-sheet migration; define these helpers here too so
+-- this migration can be applied on its own.
+create or replace function public.is_cps_manager()
+returns boolean language sql stable set search_path = public as $$
+  select coalesce(auth.email(), '') = 'mxthor@chickentownva.com';
+$$;
+create or replace function public.jsonb_object_length(v jsonb)
+returns integer language sql immutable set search_path = public as $$
+  select count(*)::integer from jsonb_each(coalesce(v, '{}'::jsonb));
+$$;
+
 create table if not exists public.haccp_logs (
   id                  uuid primary key default gen_random_uuid(),
   log_date            date not null,

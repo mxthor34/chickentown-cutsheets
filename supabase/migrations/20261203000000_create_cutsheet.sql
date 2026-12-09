@@ -94,6 +94,13 @@ for each row execute function public.log_cutsheet_change();
 
 -- Server-side validation. The public form can be bypassed, so the database
 -- enforces bounds and allowed option values on every insert/update.
+-- Some hosted Postgres versions do not ship jsonb_object_length; provide a
+-- compatible helper so validation works everywhere.
+create or replace function public.jsonb_object_length(v jsonb)
+returns integer language sql immutable set search_path = public as $$
+  select count(*)::integer from jsonb_each(coalesce(v, '{}'::jsonb));
+$$;
+
 create or replace function public.validate_cutsheet_submission()
 returns trigger language plpgsql set search_path = public as $$
 declare k text; v jsonb; n numeric; s text; bird_sum numeric := 0;
