@@ -8,7 +8,7 @@
  * or config.js changes, so returning visitors get the new shell.
  */
 var CACHE_PREFIX = 'chickentown-cutsheets-';
-var CACHE_VERSION = CACHE_PREFIX + 'v27';
+var CACHE_VERSION = CACHE_PREFIX + 'v28';
 
 // config.js is intentionally NOT precached or cached at runtime: it is injected
 // at deploy time and the keys can rotate, so it must always be fetched fresh.

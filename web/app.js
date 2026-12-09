@@ -189,6 +189,26 @@
 
   function saveRecords(records) { save(STORE_RECORDS, records); }
 
+  // After a successful sync the server is the source of truth. Drop the most
+  // sensitive client-side copies (phone, free-text notes, sent proposals) so
+  // they do not persist indefinitely in localStorage.
+  function scrubSyncedRecord(localId) {
+    var records = loadRecords();
+    records.forEach(function (r) {
+      if (r.local_id !== localId) return;
+      if (r.answers) {
+        delete r.answers.contact_phone;
+        delete r.answers.custom_label_notes;
+        delete r.answers.notes;
+      }
+      delete r.proposed_answers;
+      r.notes = '';
+      r.edit_notes = '';
+      r.last_error = '';
+    });
+    saveRecords(records);
+  }
+
   function loadQueue() {
     var queue = load(STORE_QUEUE, []);
     return Array.isArray(queue) ? queue : [];
@@ -646,6 +666,7 @@
             submission_id: op.request_id,
             sync_status: 'synced'
           });
+          scrubSyncedRecord(op.record_local_id);
         } else if (op.type === 'edit') {
           await sendEditRequest(op.request_id, op.submission_id, op.answers, op.notes);
           patchRecord(op.record_local_id, {
@@ -654,6 +675,7 @@
             proposed_answers: op.answers,
             edit_notes: op.notes || ''
           });
+          scrubSyncedRecord(op.record_local_id);
         }
       } catch (err) {
         // Duplicate sheets are a permanent rejection, not a transient failure:

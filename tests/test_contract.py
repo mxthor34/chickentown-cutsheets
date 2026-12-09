@@ -244,6 +244,14 @@ class ContractTests(unittest.TestCase):
         health = open(framework + "scripts/health_check.sh", encoding="utf-8").read()
         self.assertNotIn("/tmp/health-rbf", health)
         self.assertIn("commonpath", open(framework + "backup/backup_supabase.py", encoding="utf-8").read())
+        self.assertNotIn("cps_manager_password", open(framework + "backup/backup_supabase.py", encoding="utf-8").read())
+        self.assertIn("*.token", read(".gitignore"))
+        self.assertIn("*.token", open(framework + ".gitignore", encoding="utf-8").read())
+        self.assertIn("_site", open(os.path.join(os.path.dirname(ROOT),
+            "rbf-daily-production/.github/workflows/deploy-pages.yml"), encoding="utf-8").read())
+        self.assertNotIn("exc.read()", open(os.path.join(os.path.dirname(ROOT),
+            "rbf-daily-production/bridge/poll_submissions.py"), encoding="utf-8").read())
+        self.assertIn("scrubSyncedRecord", read("web/app.js"))
 
     def test_schema_has_tables_triggers_and_rls(self):
         for obj in ("cutsheet_submissions", "cutsheet_edit_requests", "cutsheet_audit",
