@@ -6,11 +6,11 @@
 -- Deployed after the cut-sheet migration; define these helpers here too so
 -- this migration can be applied on its own.
 create or replace function public.is_cps_manager()
-returns boolean language sql stable set search_path = public as $$
-  select coalesce(auth.email(), '') = 'mxthor@chickentownva.com';
+returns boolean language sql stable set search_path = '' as $$
+  select auth.uid() = 'f25a6e08-7de8-4697-939f-9afdb3283973'::uuid;
 $$;
 create or replace function public.jsonb_object_length(v jsonb)
-returns integer language sql immutable set search_path = public as $$
+returns integer language sql immutable set search_path = '' as $$
   select count(*)::integer from jsonb_each(coalesce(v, '{}'::jsonb));
 $$;
 
@@ -61,7 +61,7 @@ create index if not exists haccp_log_audit_log_idx on public.haccp_log_audit (lo
 
 -- Append-only audit trail. SECURITY DEFINER keeps it unwritable by clients.
 create or replace function public.log_haccp_change()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   insert into public.haccp_log_audit (log_id, action, actor, detail)
   values (
@@ -95,7 +95,7 @@ create or replace function public.submit_haccp_log(
   p_preshipment_result text default '',
   p_preshipment_initials text default ''
 )
-returns uuid language plpgsql security definer set search_path = public as $$
+returns uuid language plpgsql security definer set search_path = '' as $$
 declare
   allowed text[];
   k text;
@@ -248,8 +248,8 @@ grant execute on function public.submit_haccp_log(date, text, jsonb, text, text,
 -- Managers and the dedicated backup account may read; only the manager can
 -- submit through the RPC (which enforces is_cps_manager itself).
 create or replace function public.can_read_haccp()
-returns boolean language sql stable set search_path = public as $$
-  select public.is_cps_manager() or coalesce(auth.email(), '') = 'rbf.backup@chickentownva.com';
+returns boolean language sql stable set search_path = '' as $$
+  select public.is_cps_manager() or auth.uid() = '0cd8ba6b-a3c0-4725-a7ec-a00b6b72ef5e'::uuid;
 $$;
 drop policy if exists "haccp manager read logs" on public.haccp_logs;
 drop policy if exists "haccp staff read logs" on public.haccp_logs;

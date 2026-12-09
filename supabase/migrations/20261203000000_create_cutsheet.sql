@@ -60,7 +60,7 @@ create or replace function public.log_cutsheet_change()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare v_entity_id uuid;
 begin
@@ -97,12 +97,12 @@ for each row execute function public.log_cutsheet_change();
 -- Some hosted Postgres versions do not ship jsonb_object_length; provide a
 -- compatible helper so validation works everywhere.
 create or replace function public.jsonb_object_length(v jsonb)
-returns integer language sql immutable set search_path = public as $$
+returns integer language sql immutable set search_path = '' as $$
   select count(*)::integer from jsonb_each(coalesce(v, '{}'::jsonb));
 $$;
 
 create or replace function public.validate_cutsheet_submission()
-returns trigger language plpgsql set search_path = public as $$
+returns trigger language plpgsql set search_path = '' as $$
 declare k text; v jsonb; n numeric; s text; bird_sum numeric := 0;
 begin
   if new.farm_name is null or length(btrim(new.farm_name)) not between 1 and 100 then
@@ -176,7 +176,7 @@ create or replace function public.review_new_cutsheet_client()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 begin
   if not exists (
@@ -197,7 +197,7 @@ for each row execute function public.review_new_cutsheet_client();
 -- Client-proposed edits are untrusted until a manager approves them, but must
 -- still be bounded on insert to prevent oversized/invalid stored payloads.
 create or replace function public.validate_cutsheet_edit_request()
-returns trigger language plpgsql set search_path = public as $$
+returns trigger language plpgsql set search_path = '' as $$
 declare k text; v jsonb; n numeric;
 begin
   if length(new.proposed_answers::text) > 20000 or jsonb_object_length(new.proposed_answers) > 100 then
@@ -222,17 +222,17 @@ for each row execute function public.validate_cutsheet_edit_request();
 -- Only the manager account may decide on submissions; the dedicated backup
 -- account may read but never approve or reject.
 create or replace function public.is_cps_manager()
-returns boolean language sql stable set search_path = public as $$
-  select coalesce(auth.email(), '') = 'mxthor@chickentownva.com';
+returns boolean language sql stable set search_path = '' as $$
+  select auth.uid() = 'f25a6e08-7de8-4697-939f-9afdb3283973'::uuid;
 $$;
 create or replace function public.can_read_cps()
-returns boolean language sql stable set search_path = public as $$
-  select public.is_cps_manager() or coalesce(auth.email(), '') = 'rbf.backup@chickentownva.com';
+returns boolean language sql stable set search_path = '' as $$
+  select public.is_cps_manager() or auth.uid() = '0cd8ba6b-a3c0-4725-a7ec-a00b6b72ef5e'::uuid;
 $$;
 
 -- Manager actions for first-time-farm review.
 create or replace function public.approve_cutsheet_submission(p_id uuid)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = '' as $$
 begin
   if not public.is_cps_manager() then raise exception 'Not authorized'; end if;
   update public.cutsheet_submissions
@@ -243,7 +243,7 @@ end;
 $$;
 
 create or replace function public.reject_cutsheet_submission(p_id uuid, p_reason text default '')
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = '' as $$
 begin
   if not public.is_cps_manager() then raise exception 'Not authorized'; end if;
   update public.cutsheet_submissions
@@ -259,7 +259,7 @@ create or replace function public.approve_cutsheet_edit(p_request_id uuid)
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare r public.cutsheet_edit_requests;
 begin
@@ -282,7 +282,7 @@ create or replace function public.reject_cutsheet_edit(p_request_id uuid, p_reas
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 begin
   if not public.is_cps_manager() then raise exception 'Not authorized'; end if;
