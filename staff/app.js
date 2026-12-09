@@ -823,13 +823,13 @@
         previous ? previous.product_disposition : ''));
     }
     fields.push(haccpField('Notes', 'notes', previous ? previous.notes : '', true));
-    form.append(el('div', { class: 'field-grid' }, fields));
     if (type === 'ccp1b') form.append(buildCcpRows(previous));
+    form.append(el('div', { class: 'field-grid' }, fields));
     form.append(buildPreshipmentBlock(previous));
     form.append(el('div', { class: 'form-actions' },
       el('button', {
         type: 'button', class: 'btn btn-primary',
-        text: previous ? 'Submit correction' : 'Submit ' + HACCP_TITLES[type] + ' log',
+        text: previous ? 'Submit correction' : 'Submit ' + HACCP_TITLES[type],
         onclick: function () { submitHaccp(type, form, previous); }
       })));
     return form;
