@@ -59,6 +59,7 @@
     <nav class="tabs" aria-label="Views">
       <button type="button" class="tab active" id="tab-list" data-view="list" aria-current="page">Submissions</button>
       <button type="button" class="tab" id="tab-edits" data-view="edits">Pending edits <span id="edit-badge" class="badge hidden">0</span></button>
+      <button type="button" class="tab" id="tab-haccp" data-view="haccp">HACCP</button>
       <button type="button" class="tab hidden" id="tab-detail" data-view="detail">Cut sheet detail</button>
     </nav>
 
@@ -162,6 +163,33 @@
         <div id="edits-error" class="notice notice-error hidden" role="alert"></div>
         <div id="edits-body"></div>
       </section>
+
+      <!-- HACCP VIEW -->
+      <section id="view-haccp" class="view hidden" aria-labelledby="haccp-heading">
+        <div class="view-heading">
+          <div>
+            <h2 id="haccp-heading">HACCP daily sanitation logs</h2>
+            <p class="muted">Pre-Op, Operational and Post-Op logs from the CPS PRPs. Submitted logs are final; corrections create a new version.</p>
+          </div>
+          <button type="button" id="refresh-haccp" class="btn btn-secondary">Refresh</button>
+        </div>
+        <div class="filters" role="group" aria-label="HACCP date">
+          <div class="field">
+            <label for="haccp-date">Log date</label>
+            <input id="haccp-date" type="date">
+          </div>
+          <button type="button" id="haccp-download-month" class="btn btn-secondary">Download month as HTML</button>
+        </div>
+        <div id="haccp-error" class="notice notice-error hidden" role="alert"></div>
+        <div id="haccp-forms"></div>
+        <h3>Completed logs</h3>
+        <div class="table-wrap">
+          <table class="data-table compact">
+            <thead><tr><th>Date</th><th>Log</th><th>Completed by</th><th>Initials</th><th>Status</th><th></th></tr></thead>
+            <tbody id="haccp-history"></tbody>
+          </table>
+        </div>
+      </section>
     </main>
   </section>
 
@@ -174,6 +202,6 @@
   -->
   <script src="./config.example.js"></script>
   <script src="./config.js"></script>
-  <script src="./app.js?v=28"></script>
+  <script src="./app.js?v=29"></script>
 </body>
 </html>

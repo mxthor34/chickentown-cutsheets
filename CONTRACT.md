@@ -160,3 +160,26 @@ longer displayed in the staff view.
 
 Config is injected at deploy time into `web/config.js` and `staff/config.js`
 as `window.RBF_CUTSHEET_CONFIG = { SUPABASE_URL: '', SUPABASE_ANON_KEY: '' }`.
+
+## HACCP daily sanitation logs
+
+Staff-only (manager Supabase Auth) logs based on `CPS/HACCP/PRPs.odt`:
+
+- Tables: `haccp_logs` and append-only `haccp_log_audit` in the CPS project.
+- Log types: `pre_op`, `operational`, `post_op`. One active (`submitted`) log
+  per date and type; a correction marks the old row `superseded` and inserts a
+  new row linked by `supersedes`.
+- Check answers are JSONB keyed by the checklist item names defined in
+  `staff/app.js` and `scripts/export_haccp_binder.py`. Values are `true` (OK),
+  `false` (FAIL) or `"na"`. A FAIL requires a corrective action.
+- Sign-off fields: `initials`, `corrective_action`, `product_disposition`,
+  `notes`; `completed_by` and `completed_at` are stamped by the server.
+- Write path: `POST {URL}/rest/v1/rpc/submit_haccp_log` with
+  `p_log_date`, `p_log_type`, `p_answers`, `p_initials`, `p_corrective_action`,
+  `p_product_disposition`, `p_notes`. The RPC rejects non-managers and
+  validates every key/value; clients have no direct INSERT/UPDATE/DELETE.
+- Reads: `GET {URL}/rest/v1/haccp_logs?select=*&order=log_date.desc` with the
+  manager bearer token. Anon has no access at all.
+- Retention: rows are included in the daily encrypted Supabase backup; a
+  printable monthly binder is written to
+  `/media/veracrypt1/CPS HACCP Logs/YYYY-MM/HACCP-YYYY-MM.html`.

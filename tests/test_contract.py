@@ -18,6 +18,7 @@ class ContractTests(unittest.TestCase):
         self.web = read("web/app.js")
         self.staff = read("staff/app.js")
         self.schema = read("supabase/migrations/20261203000000_create_cutsheet.sql")
+        self.haccp_schema = read("supabase/migrations/20261209000000_create_haccp_logs.sql")
 
     def test_every_contract_key_is_used_by_both_apps(self):
         keys = set(re.findall(r"`((?:b_|t_)[a-z_]+)`", self.contract))
@@ -145,6 +146,26 @@ class ContractTests(unittest.TestCase):
             self.assertIn(price, self.staff)
         self.assertIn("% of each organ by option", self.staff)
         self.assertNotIn("Legacy instruction", self.staff)
+
+    def test_haccp_logs_are_wired_across_staff_and_backup(self):
+        haccp = read("staff/app.js")
+        self.assertIn("tab-haccp", read("staff/index.html"))
+        self.assertIn("submit_haccp_log", haccp)
+        self.assertIn("public.submit_haccp_log", self.haccp_schema)
+        self.assertIn("create table if not exists public.haccp_logs", self.haccp_schema)
+        self.assertIn("create table if not exists public.haccp_log_audit", self.haccp_schema)
+        self.assertIn("public.is_cps_manager()", self.haccp_schema)
+        binder = os.path.join(os.path.dirname(ROOT), "Downloads/dashboard/repo/scripts/export_haccp_binder.py")
+        with open(binder, encoding="utf-8") as fh:
+            exporter = fh.read()
+        start = haccp.index("var HACCP_ITEMS")
+        end = haccp.index("var HACCP_TYPES", start)
+        js_keys = set(re.findall(r"\['([a-z_]+)',", haccp[start:end]))
+        py_start = exporter.index("ITEMS = {")
+        py_end = exporter.index("def result", py_start)
+        py_keys = set(re.findall(r'\("([a-z_]+)",', exporter[py_start:py_end]))
+        self.assertGreater(len(js_keys), 30)
+        self.assertEqual(js_keys, py_keys)
 
     def test_schema_has_tables_triggers_and_rls(self):
         for obj in ("cutsheet_submissions", "cutsheet_edit_requests", "cutsheet_audit",

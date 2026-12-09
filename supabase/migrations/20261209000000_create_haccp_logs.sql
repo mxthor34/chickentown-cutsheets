@@ -1,0 +1,192 @@
+-- HACCP daily sanitation logs for CPS staff.
+-- Source: PRPs.odt (Pre-Operations, Post-Operations and Operational Sanitation
+-- SOP Logs). Records are append-only: submitting a correction supersedes the
+-- previous log and writes an audit entry. Anon clients have no access at all.
+
+create table if not exists public.haccp_logs (
+  id                  uuid primary key default gen_random_uuid(),
+  log_date            date not null,
+  log_type            text not null check (log_type in ('pre_op', 'operational', 'post_op')),
+  answers             jsonb not null default '{}'::jsonb,
+  initials            text not null default '',
+  corrective_action   text not null default '',
+  product_disposition text not null default '',
+  notes               text not null default '',
+  completed_by        text not null,
+  completed_at        timestamptz not null default now(),
+  status              text not null default 'submitted' check (status in ('submitted', 'superseded')),
+  supersedes          uuid references public.haccp_logs(id),
+  constraint haccp_log_date_type check (
+    log_date >= date '2020-01-01' and log_date <= current_date + 1
+  ),
+  constraint haccp_log_text_lengths check (
+    length(initials) between 1 and 20 and
+    length(corrective_action) <= 2000 and
+    length(product_disposition) <= 200 and
+    length(notes) <= 1000 and
+    length(answers::text) <= 20000
+  )
+);
+
+create unique index if not exists haccp_log_active_day_type
+  on public.haccp_logs (log_date, log_type) where status = 'submitted';
+
+create index if not exists haccp_log_date_idx on public.haccp_logs (log_date desc);
+
+create table if not exists public.haccp_log_audit (
+  event_id  uuid primary key default gen_random_uuid(),
+  event_at  timestamptz not null default now(),
+  log_id    uuid not null,
+  action    text not null check (action in ('submitted', 'superseded')),
+  actor     text,
+  detail    jsonb not null default '{}'::jsonb
+);
+
+create index if not exists haccp_log_audit_log_idx on public.haccp_log_audit (log_id);
+
+-- Append-only audit trail. SECURITY DEFINER keeps it unwritable by clients.
+create or replace function public.log_haccp_change()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.haccp_log_audit (log_id, action, actor, detail)
+  values (
+    new.id,
+    case when tg_op = 'INSERT' then 'submitted' else 'superseded' end,
+    coalesce(auth.email(), new.completed_by),
+    jsonb_build_object(
+      'log_date', new.log_date, 'log_type', new.log_type,
+      'status', new.status, 'supersedes', new.supersedes
+    )
+  );
+  return new;
+end;
+$$;
+
+drop trigger if exists haccp_log_audit_trigger on public.haccp_logs;
+create trigger haccp_log_audit_trigger
+after insert or update of status on public.haccp_logs
+for each row execute function public.log_haccp_change();
+
+-- The only client entry point. Validates the checklist, marks the previous
+-- submitted log superseded, and inserts the replacement atomically.
+create or replace function public.submit_haccp_log(
+  p_log_date date,
+  p_log_type text,
+  p_answers jsonb,
+  p_initials text,
+  p_corrective_action text default '',
+  p_product_disposition text default '',
+  p_notes text default ''
+)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  allowed text[];
+  k text;
+  v jsonb;
+  previous_id uuid;
+  new_id uuid;
+  failures integer := 0;
+begin
+  if not public.is_cps_manager() then raise exception 'Not authorized'; end if;
+  if p_log_type not in ('pre_op', 'operational', 'post_op') then
+    raise exception 'Invalid HACCP log type';
+  end if;
+  if p_log_date is null or p_log_date < date '2020-01-01'
+     or p_log_date > current_date + 1 then
+    raise exception 'HACCP log date is out of range';
+  end if;
+
+  allowed := case p_log_type
+    when 'pre_op' then array[
+      'preop_organoleptic','preop_residue_wash','preop_thermometer_calibration',
+      'preop_sanitizer_concentration','preop_equipment_disassembly',
+      'preop_bleach_contact','preop_equipment_reset','preop_final_inspection',
+      'preop_lockout_tagout','preop_preshipment'
+    ]
+    when 'post_op' then array[
+      'postop_debris_removed','postop_pressure_wash','postop_detergent_wash',
+      'postop_thorough_rinse','postop_bleach_contact','postop_cold_rinse',
+      'postop_equipment_reset','postop_aprons','postop_final_inspection',
+      'postop_preshipment'
+    ]
+    else array[
+      'op_sanitation','op_cross_contamination','op_pre_break','op_waste',
+      'op_allergen_control','op_cooler','op_packaging','op_chemicals',
+      'op_employee_health','op_slaughter_dressing','op_paw_batches',
+      'op_multispecies','op_temperature_monitoring','op_product_identification',
+      'op_post_processing_temp','op_broth_separated','op_broth_sealed_transport',
+      'op_broth_separated_storage','op_pet_treat_separated','op_pet_treat_sanitary'
+    ]
+  end;
+
+  if jsonb_typeof(p_answers) is distinct from 'object' then
+    raise exception 'Checklist answers must be an object';
+  end if;
+  if length(p_answers::text) > 20000 or jsonb_object_length(p_answers) > 100 then
+    raise exception 'Checklist answers exceed maximum size';
+  end if;
+  for k, v in select key, value from jsonb_each(p_answers) loop
+    if not (k = any(allowed)) then raise exception 'Unknown checklist item %', k; end if;
+    if jsonb_typeof(v) = 'boolean' then
+      if (v::boolean) = false then failures := failures + 1; end if;
+    elsif jsonb_typeof(v) = 'string' and v #>> '{}' = 'na' then
+      null;
+    else
+      raise exception 'Invalid value for checklist item %', k;
+    end if;
+  end loop;
+  if btrim(coalesce(p_initials, '')) = '' or length(p_initials) > 20 then
+    raise exception 'Initials are required (1-20 characters)';
+  end if;
+  if length(coalesce(p_corrective_action, '')) > 2000
+     or length(coalesce(p_product_disposition, '')) > 200
+     or length(coalesce(p_notes, '')) > 1000 then
+    raise exception 'HACCP log text exceeds maximum length';
+  end if;
+  if failures > 0 and btrim(coalesce(p_corrective_action, '')) = '' then
+    raise exception 'Corrective action is required when an item fails';
+  end if;
+
+  select id into previous_id from public.haccp_logs
+    where log_date = p_log_date and log_type = p_log_type and status = 'submitted'
+    for update;
+  if previous_id is not null then
+    update public.haccp_logs set status = 'superseded' where id = previous_id;
+  end if;
+
+  insert into public.haccp_logs (
+    log_date, log_type, answers, initials, corrective_action,
+    product_disposition, notes, completed_by, supersedes
+  ) values (
+    p_log_date, p_log_type, p_answers, btrim(p_initials),
+    coalesce(p_corrective_action, ''), coalesce(p_product_disposition, ''),
+    coalesce(p_notes, ''), coalesce(auth.email(), 'manager'), previous_id
+  ) returning id into new_id;
+
+  return new_id;
+end;
+$$;
+
+-- Access: only the manager may read logs and their audit trail; anon has none.
+alter table public.haccp_logs     enable row level security;
+alter table public.haccp_log_audit enable row level security;
+
+revoke all on public.haccp_logs, public.haccp_log_audit from anon, authenticated;
+grant select on public.haccp_logs, public.haccp_log_audit to authenticated;
+grant execute on function public.submit_haccp_log(date, text, jsonb, text, text, text, text)
+  to authenticated;
+
+-- Managers and the dedicated backup account may read; only the manager can
+-- submit through the RPC (which enforces is_cps_manager itself).
+create or replace function public.can_read_haccp()
+returns boolean language sql stable set search_path = public as $$
+  select public.is_cps_manager() or coalesce(auth.email(), '') = 'rbf.backup@chickentownva.com';
+$$;
+drop policy if exists "haccp manager read logs" on public.haccp_logs;
+drop policy if exists "haccp staff read logs" on public.haccp_logs;
+create policy "haccp staff read logs" on public.haccp_logs
+  for select to authenticated using (public.can_read_haccp());
+drop policy if exists "haccp manager read audit" on public.haccp_log_audit;
+drop policy if exists "haccp staff read audit" on public.haccp_log_audit;
+create policy "haccp staff read audit" on public.haccp_log_audit
+  for select to authenticated using (public.can_read_haccp());

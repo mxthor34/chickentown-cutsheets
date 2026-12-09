@@ -32,13 +32,71 @@
     pendingBySubmission: new Map(), // submission id -> pending edit count (per refresh)
     selectedFarm: '',     // '' means "All farms"
     current: null,        // submission currently open in detail view
-    view: 'list'          // list | detail | edits
+    haccpLogs: [],        // HACCP sanitation logs, newest first
+    view: 'list'          // list | detail | edits | haccp
   };
 
   var els = {};
   var toastTimer = null;
 
   // ---------------------------------------------------------- field metadata
+
+  // Daily sanitation checklists transcribed from CPS/HACCP/PRPs.odt.
+  var HACCP_TITLES = {
+    pre_op: 'Pre-Operational Sanitation',
+    operational: 'Operational Sanitation',
+    post_op: 'Post-Operational Sanitation'
+  };
+  var HACCP_ITEMS = {
+    pre_op: [
+      ['preop_organoleptic', 'Initial organoleptic inspection — no organic debris on surfaces or equipment; slaughter areas checked for pests'],
+      ['preop_residue_wash', 'If residues found: detergent & hot-water wash completed; retraining or improvement noted'],
+      ['preop_thermometer_calibration', 'Thermometer calibration checked (Mondays; N/A on other days)'],
+      ['preop_sanitizer_concentration', 'Sanitizer concentrations verified with test strips (200 ppm bleach, 500 ppm PAA)'],
+      ['preop_equipment_disassembly', 'Disassemblable equipment (grinders, mixers) taken apart for adequate sanitation'],
+      ['preop_bleach_contact', 'Cold-water rinse, full bleach spray, ~2 minute contact time, cold-water rinse'],
+      ['preop_equipment_reset', 'Disassembled equipment reset for production'],
+      ['preop_final_inspection', 'Final organoleptic inspection before work begins'],
+      ['preop_lockout_tagout', 'Lock-out/tag-out: equipment unplugged, conveyor breaker off, locked and tagged'],
+      ['preop_preshipment', 'Pre-shipment check completed']
+    ],
+    post_op: [
+      ['postop_debris_removed', 'Product debris removed; equipment requiring disassembly taken apart'],
+      ['postop_pressure_wash', 'Equipment rinsed; soiled areas pressure-washed and scrubbed (scalder, plucker, bleeding cones, evisceration stations)'],
+      ['postop_detergent_wash', 'Detergent & hot-water solution sprayed and scrubbed on equipment, surfaces and utensils'],
+      ['postop_thorough_rinse', 'Equipment, surfaces and utensils rinsed thoroughly'],
+      ['postop_bleach_contact', 'Bleach sanitizer applied with 2 minute contact time before final rinse'],
+      ['postop_cold_rinse', 'Thorough cold-water rinse removes sanitizer residue'],
+      ['postop_equipment_reset', 'Equipment reassembled and reset for the next shift'],
+      ['postop_aprons', 'Aprons rinsed and bleached'],
+      ['postop_final_inspection', 'Final organoleptic inspection completed'],
+      ['postop_preshipment', 'Pre-shipment check completed']
+    ],
+    operational: [
+      ['op_sanitation', 'GENERAL — Hands, arms, utensils, dip cups, tools, cutting boards and work surfaces clean and sanitized'],
+      ['op_cross_contamination', 'GENERAL — Outer garments hung and clean; re-entry hand wash/boot dip/apron; hair and beard nets; no food or personal items in processing area'],
+      ['op_pre_break', 'GENERAL — Pre-break: major solids removed, equipment disassembled or refrigerated, surfaces rinsed and sanitized with 200 ppm bleach'],
+      ['op_waste', 'GENERAL — Waste removed from processing areas as needed'],
+      ['op_allergen_control', 'GENERAL — Allergen-free products first; color-coded storage and handling per Allergen Plan'],
+      ['op_cooler', 'GENERAL — Fridge/freezer temps logged; condensate monitored; racks covered; doors and handles sanitized'],
+      ['op_packaging', 'GENERAL — Packaging materials protected in closed, sealable bins'],
+      ['op_chemicals', 'GENERAL — Cleaning compounds, sanitizers and lubricants labeled and stored appropriately'],
+      ['op_employee_health', 'GENERAL — Employees instructed to report illness or conditions that could contaminate product; symptoms monitored'],
+      ['op_slaughter_dressing', 'SPECIFIC — CCP1B: sanitary dressing during vent opening and viscera separation'],
+      ['op_paw_batches', 'SPECIFIC — Paw batches rinsed and inspected; condemned birds trigger disposal of associated batch'],
+      ['op_multispecies', 'SPECIFIC — Cones, plucker, shackles, surfaces and utensils washed between species'],
+      ['op_temperature_monitoring', 'SPECIFIC — Indicator bird, organ and paw probed during cooling (carcass 40°F/16 h; organs and paws 44°F/4 h)'],
+      ['op_product_identification', 'SPECIFIC — Batch and producer ID on whiteboards and lids; WIP and stored product identified'],
+      ['op_post_processing_temp', 'SPECIFIC — Indicator product probed; product does not exceed 60°F before re-cooling or freezing'],
+      ['op_broth_separated', 'SPECIFIC — CCP4B: broth production and pouring in RTE zone with boot dip, RPE-designated attire and air-lock'],
+      ['op_broth_sealed_transport', 'SPECIFIC — RTE broth individually sealed, boxed and covered for freezer transport'],
+      ['op_broth_separated_storage', 'SPECIFIC — RTE broth stored separately from RTC product in marked space'],
+      ['op_pet_treat_separated', 'SPECIFIC — Pet treats spatially separated from USDA product; surfaces sanitized before USDA use'],
+      ['op_pet_treat_sanitary', 'SPECIFIC — Pet treats produced sanitarily; equipment washed and sanitized after each run']
+    ]
+  };
+  var HACCP_TYPES = ['pre_op', 'operational', 'post_op'];
+
   // Labels mirror CONTRACT.md so the diff view reads like the paper form.
   var COMMON_KEYS = [
     'farm_name', 'contact_phone', 'slaughter_date', 'species', 'approx_birds',
@@ -256,6 +314,11 @@
     return node;
   }
 
+  function escapeHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
   function kv(label, value) {
     return [el('dt', { text: label }), el('dd', { text: value == null ? '—' : String(value) })];
   }
@@ -477,6 +540,7 @@
     storeRemove(EMAIL_KEY);
     state.submissions = [];
     state.editRequests = [];
+    state.haccpLogs = [];
     state.pendingBySubmission = new Map();
     state.selectedFarm = '';
     state.current = null;
@@ -547,14 +611,24 @@
       });
   }
 
+  function fetchHaccpLogs() {
+    return apiFetch(SUPABASE_URL + '/rest/v1/haccp_logs?select=*&order=log_date.desc&limit=1000')
+      .then(function (res) { return readJson(res); })
+      .then(function (rows) {
+        if (!Array.isArray(rows)) throw new Error('Unexpected HACCP response.');
+        state.haccpLogs = rows;
+      });
+  }
+
   function refreshAll() {
-    return Promise.allSettled([fetchSubmissions(), fetchEditRequests()]).then(function (results) {
+    return Promise.allSettled([fetchSubmissions(), fetchEditRequests(), fetchHaccpLogs()]).then(function (results) {
       results.forEach(function (result, index) {
         if (result.status !== 'rejected') return;
-        var what = index === 0 ? 'submissions' : 'pending edits';
+        var what = index === 0 ? 'submissions' : (index === 1 ? 'pending edits' : 'HACCP logs');
         var message = 'Could not load ' + what + ': ' + result.reason.message;
         if (index === 0) showInline(els.listError, message);
-        else showInline(els.editsError, message);
+        else if (index === 1) showInline(els.editsError, message);
+        else showInline(els.haccpError, message);
         toast(message, 'error');
       });
       if (results[0].status === 'fulfilled') {
@@ -565,6 +639,8 @@
         hideInline(els.editsError);
         renderEditBadge();
       }
+      if (results[2].status === 'fulfilled') hideInline(els.haccpError);
+      renderHaccp();
       buildPendingCounts();
       renderList();
       if (state.view === 'edits') renderEdits();
@@ -582,10 +658,215 @@
     });
   }
 
+  // --------------------------------------------------------------- HACCP UI
+  function haccpDateValue() {
+    var value = str(els.haccpDate && els.haccpDate.value);
+    if (value) return value;
+    var now = new Date();
+    return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') +
+      '-' + String(now.getDate()).padStart(2, '0');
+  }
+
+  function haccpActive(date, type) {
+    for (var i = 0; i < state.haccpLogs.length; i++) {
+      var log = state.haccpLogs[i];
+      if (log.log_date === date && log.log_type === type && log.status === 'submitted') return log;
+    }
+    return null;
+  }
+
+  function haccpResult(value) {
+    if (value === true || value === 'ok') return 'OK';
+    if (value === false || value === 'fail') return 'FAIL';
+    if (value === 'na') return 'N/A';
+    return '—';
+  }
+
+  function haccpField(label, key, value, multiline) {
+    var input = multiline
+      ? el('textarea', { rows: '2', 'data-haccp-field': key })
+      : el('input', { type: 'text', 'data-haccp-field': key });
+    if (value != null) input.value = String(value);
+    return el('div', { class: 'field' }, el('label', { text: label }), input);
+  }
+
+  function buildHaccpForm(type, previous) {
+    var form = el('div', { class: 'haccp-form' });
+    HACCP_ITEMS[type].forEach(function (item) {
+      var select = el('select', { class: 'haccp-select', 'data-haccp-item': item[0] },
+        el('option', { value: '', text: 'Choose…' }),
+        el('option', { value: 'ok', text: 'OK' }),
+        el('option', { value: 'fail', text: 'Fail' }),
+        el('option', { value: 'na', text: 'N/A' }));
+      if (previous && previous.answers && hasOwn(previous.answers, item[0])) {
+        var saved = haccpResult(previous.answers[item[0]]);
+        select.value = saved === 'OK' ? 'ok' : (saved === 'FAIL' ? 'fail' : 'na');
+      }
+      form.append(el('div', { class: 'haccp-item' },
+        el('label', { text: item[1] }), select));
+    });
+    form.append(el('div', { class: 'field-grid' },
+      haccpField('Initials', 'initials', previous ? previous.initials : ''),
+      haccpField('Corrective action (required for any Fail)', 'corrective_action',
+        previous ? previous.corrective_action : '', true),
+      haccpField('Product disposition', 'product_disposition',
+        previous ? previous.product_disposition : ''),
+      haccpField('Notes', 'notes', previous ? previous.notes : '', true)));
+    form.append(el('div', { class: 'form-actions' },
+      el('button', {
+        type: 'button', class: 'btn btn-primary',
+        text: previous ? 'Submit correction' : 'Submit ' + HACCP_TITLES[type] + ' log',
+        onclick: function () { submitHaccp(type, form, previous); }
+      })));
+    return form;
+  }
+
+  function submitHaccp(type, form, previous) {
+    var date = haccpDateValue();
+    var answers = {};
+    var incomplete = false;
+    Array.prototype.forEach.call(form.querySelectorAll('[data-haccp-item]'), function (select) {
+      if (!select.value) { incomplete = true; return; }
+      answers[select.getAttribute('data-haccp-item')] =
+        select.value === 'na' ? 'na' : select.value === 'ok';
+    });
+    if (incomplete) { toast('Complete every checklist item before submitting.', 'error'); return; }
+    if (previous && !str(els.haccpDate.value)) { toast('Select a date before submitting.', 'error'); return; }
+    var fields = {};
+    Array.prototype.forEach.call(form.querySelectorAll('[data-haccp-field]'), function (input) {
+      fields[input.getAttribute('data-haccp-field')] = input.value.trim();
+    });
+    if (!fields.initials) { toast('Enter your initials to sign the log.', 'error'); return; }
+    var body = {
+      p_log_date: date, p_log_type: type, p_answers: answers,
+      p_initials: fields.initials, p_corrective_action: fields.corrective_action || '',
+      p_product_disposition: fields.product_disposition || '', p_notes: fields.notes || ''
+    };
+    apiFetch(SUPABASE_URL + '/rest/v1/rpc/submit_haccp_log', {
+      method: 'POST', body: JSON.stringify(body)
+    }).then(function (res) { return readJson(res); }).then(function () {
+      toast(previous ? 'Correction submitted — previous log superseded.' : 'HACCP log submitted.', 'success');
+      return refreshAll();
+    }).catch(function (err) {
+      toast(err.message || 'Could not submit HACCP log.', 'error');
+    });
+  }
+
+  function haccpHtml(logs) {
+    var html = ['<!doctype html><html lang="en"><head><meta charset="utf-8">',
+      '<title>Chickentown HACCP logs</title><style>',
+      'body{font-family:system-ui,sans-serif;margin:24px;color:#123}',
+      'h1{font-size:20px}h2{font-size:16px;margin-top:24px}',
+      'table{border-collapse:collapse;width:100%;font-size:13px}',
+      'th,td{border:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}',
+      'th{background:#eef3ef}</style></head><body>',
+      '<h1>Chickentown Processing — HACCP sanitation logs</h1>',
+      '<p>Generated ' + escapeHtml(new Date().toISOString()) + '</p>'];
+    logs.slice().sort(function (a, b) {
+      return str(a.log_date).localeCompare(str(b.log_date)) || str(a.log_type).localeCompare(str(b.log_type));
+    }).forEach(function (log) {
+      html.push('<h2>' + escapeHtml(log.log_date) + ' — ' +
+        escapeHtml(HACCP_TITLES[log.log_type] || log.log_type) + '</h2>');
+      html.push('<p>Completed by ' + escapeHtml(log.completed_by) + ' · Initials ' +
+        escapeHtml(log.initials) + ' · ' + escapeHtml(log.completed_at) +
+        (log.status === 'superseded' ? ' · SUPERSEDED' : '') + '</p>');
+      var answers = log.answers || {};
+      html.push('<table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>');
+      (HACCP_ITEMS[log.log_type] || []).forEach(function (item) {
+        html.push('<tr><td>' + escapeHtml(item[1]) + '</td><td>' +
+          escapeHtml(haccpResult(answers[item[0]])) + '</td></tr>');
+      });
+      html.push('</tbody></table>');
+      html.push('<p><strong>Corrective action:</strong> ' + escapeHtml(log.corrective_action || '—') + '</p>');
+      html.push('<p><strong>Product disposition:</strong> ' + escapeHtml(log.product_disposition || '—') + '</p>');
+      html.push('<p><strong>Notes:</strong> ' + escapeHtml(log.notes || '—') + '</p>');
+    });
+    html.push('</body></html>');
+    return html.join('\n');
+  }
+
+  function downloadHaccp(logs, filename) {
+    if (typeof Blob === 'undefined' || !URL.createObjectURL) {
+      toast('This browser cannot download files.', 'error');
+      return;
+    }
+    var url = URL.createObjectURL(new Blob([haccpHtml(logs)], { type: 'text/html;charset=utf-8' }));
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+
+  function renderHaccpHistory() {
+    var rows = state.haccpLogs.slice().sort(function (a, b) {
+      return str(b.log_date).localeCompare(str(a.log_date));
+    }).map(function (log) {
+      return [
+        el('span', { text: str(log.log_date) }),
+        el('span', { text: HACCP_TITLES[log.log_type] || str(log.log_type) }),
+        el('span', { text: str(log.completed_by) }),
+        el('span', { text: str(log.initials) }),
+        el('span', { text: log.status === 'superseded' ? 'Superseded' : 'Submitted' }),
+        el('button', {
+          type: 'button', class: 'btn btn-secondary btn-small', text: 'Download',
+          onclick: function () {
+            downloadHaccp([log], 'HACCP-' + log.log_date + '-' + log.log_type + '.html');
+          }
+        })
+      ];
+    });
+    els.haccpHistory.replaceChildren.apply(els.haccpHistory, rows.map(function (cells) {
+      return el('tr', {}, cells.map(function (cell) { return el('td', {}, cell); }));
+    }));
+  }
+
+  function renderHaccp() {
+    if (!els.haccpForms) return;
+    var date = haccpDateValue();
+    var cards = HACCP_TYPES.map(function (type) {
+      var active = haccpActive(date, type);
+      var card = el('div', { class: 'card haccp-card' }, el('h3', { text: HACCP_TITLES[type] }));
+      if (active) {
+        var answers = active.answers || {};
+        var rows = (HACCP_ITEMS[type] || []).map(function (item) {
+          return [el('span', { text: item[1] }), el('span', { text: haccpResult(answers[item[0]]) })];
+        });
+        card.append(el('p', {
+          class: 'muted',
+          text: 'Submitted ' + str(active.completed_at) + ' by ' + str(active.completed_by) +
+            ' · Initials ' + str(active.initials)
+        }));
+        card.append(makeTable(['Check', 'Result'], rows));
+        card.append(el('p', { class: 'legend', text: 'Corrective action: ' + str(active.corrective_action || '—') +
+          ' · Product disposition: ' + str(active.product_disposition || '—') +
+          ' · Notes: ' + str(active.notes || '—') }));
+        card.append(el('div', { class: 'form-actions' },
+          el('button', {
+            type: 'button', class: 'btn btn-secondary', text: 'Download log',
+            onclick: function () { downloadHaccp([active], 'HACCP-' + date + '-' + type + '.html'); }
+          }),
+          el('button', {
+            type: 'button', class: 'btn btn-secondary', text: 'Submit correction',
+            onclick: function () {
+              card.replaceChildren(buildHaccpForm(type, active));
+            }
+          })));
+      } else {
+        card.append(buildHaccpForm(type, null));
+      }
+      return card;
+    });
+    els.haccpForms.replaceChildren.apply(els.haccpForms, cards);
+    renderHaccpHistory();
+  }
+
   // ------------------------------------------------------------ views / nav
   function setView(view) {
     state.view = view;
-    ['list', 'detail', 'edits'].forEach(function (name) {
+    ['list', 'detail', 'edits', 'haccp'].forEach(function (name) {
       els['view-' + name].classList.toggle('hidden', name !== view);
       var tab = els['tab-' + name];
       var active = name === view;
@@ -597,6 +878,7 @@
     if (view === 'list') renderList();
     if (view === 'edits') renderEdits();
     if (view === 'detail') renderDetail();
+    if (view === 'haccp') renderHaccp();
     window.scrollTo(0, 0);
   }
 
@@ -1139,9 +1421,17 @@
     els.signOut.addEventListener('click', function () { signOut('Signed out.'); });
     els.refreshList.addEventListener('click', function () { refreshAll(); });
     els.refreshEdits.addEventListener('click', function () { refreshAll(); });
+    els.refreshHaccp.addEventListener('click', function () { refreshAll(); });
+    els.haccpDate.addEventListener('change', renderHaccp);
+    els.haccpDownloadMonth.addEventListener('click', function () {
+      var month = str(els.haccpDate.value).slice(0, 7);
+      var logs = state.haccpLogs.filter(function (r) { return str(r.log_date).slice(0, 7) === month; });
+      if (!logs.length) { toast('No HACCP logs for that month.', 'error'); return; }
+      downloadHaccp(logs, 'HACCP-' + month + '.html');
+    });
     els.detailBack.addEventListener('click', function () { setView('list'); });
 
-    ['tab-list', 'tab-detail', 'tab-edits'].forEach(function (id) {
+    ['tab-list', 'tab-detail', 'tab-edits', 'tab-haccp'].forEach(function (id) {
       els[id].addEventListener('click', function () { setView(els[id].getAttribute('data-view')); });
     });
 
@@ -1183,9 +1473,11 @@
       'tab-list': document.getElementById('tab-list'),
       'tab-detail': document.getElementById('tab-detail'),
       'tab-edits': document.getElementById('tab-edits'),
+      'tab-haccp': document.getElementById('tab-haccp'),
       'view-list': document.getElementById('view-list'),
       'view-detail': document.getElementById('view-detail'),
       'view-edits': document.getElementById('view-edits'),
+      'view-haccp': document.getElementById('view-haccp'),
       detailBody: document.getElementById('detail-body'),
       detailHeading: document.getElementById('detail-heading'),
       detailBack: document.getElementById('detail-back'),
@@ -1206,7 +1498,13 @@
       farmActiveLabel: document.getElementById('farm-active-label'),
       farmSearch: document.getElementById('filter-farm'),
       editsBody: document.getElementById('edits-body'),
-      editBadge: document.getElementById('edit-badge')
+      editBadge: document.getElementById('edit-badge'),
+      haccpDate: document.getElementById('haccp-date'),
+      haccpForms: document.getElementById('haccp-forms'),
+      haccpHistory: document.getElementById('haccp-history'),
+      haccpError: document.getElementById('haccp-error'),
+      refreshHaccp: document.getElementById('refresh-haccp'),
+      haccpDownloadMonth: document.getElementById('haccp-download-month')
     };
     wireEvents();
 
