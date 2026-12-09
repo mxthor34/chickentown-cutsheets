@@ -740,7 +740,6 @@
           el('label', { class: 'haccp-check' }, input, document.createTextNode(' ' + item[1]))));
       });
     });
-    form.append(buildPreshipmentBlock(previous));
     var fields = [haccpField('Initials', 'initials', previous ? previous.initials : '')];
     if (type === 'operational') {
       fields.push(haccpField('Product disposition', 'product_disposition',
@@ -748,6 +747,7 @@
     }
     fields.push(haccpField('Notes', 'notes', previous ? previous.notes : '', true));
     form.append(el('div', { class: 'field-grid' }, fields));
+    form.append(buildPreshipmentBlock(previous));
     form.append(el('div', { class: 'form-actions' },
       el('button', {
         type: 'button', class: 'btn btn-primary',
@@ -822,14 +822,14 @@
         });
         html.push('</tbody></table>');
       });
-      html.push('<h3>Pre-Shipment Review</h3>');
-      html.push('<table><thead><tr><th>Result</th><th>Initials</th></tr></thead><tbody><tr><td>' +
-        escapeHtml(str(log.preshipment_result || '—')) + '</td><td>' +
-        escapeHtml(str(log.preshipment_initials || '—')) + '</td></tr></tbody></table>');
       if (log.log_type === 'operational') {
         html.push('<p><strong>Product disposition:</strong> ' + escapeHtml(log.product_disposition || '—') + '</p>');
       }
       html.push('<p><strong>Notes:</strong> ' + escapeHtml(log.notes || '—') + '</p>');
+      html.push('<h3>Pre-Shipment Review</h3>');
+      html.push('<table><thead><tr><th>Result</th><th>Initials</th></tr></thead><tbody><tr><td>' +
+        escapeHtml(str(log.preshipment_result || '—')) + '</td><td>' +
+        escapeHtml(str(log.preshipment_initials || '—')) + '</td></tr></tbody></table>');
     });
     html.push('</body></html>');
     return html.join('\n');
@@ -892,14 +892,14 @@
             return [el('span', { text: item[1] }), el('span', { text: haccpResult(answers[item[0]]) })];
           })));
         });
+        card.append(el('p', { class: 'legend',
+          text: (type === 'operational' ? 'Product disposition: ' + str(active.product_disposition || '—') + ' · ' : '') +
+            'Notes: ' + str(active.notes || '—') }));
         card.append(makeTable(['Pre-Shipment Review', 'Result', 'Initials'], [[
           el('span', { text: 'Pass/Fail' }),
           el('span', { text: str(active.preshipment_result || '—') }),
           el('span', { text: str(active.preshipment_initials || '—') })
         ]]));
-        card.append(el('p', { class: 'legend',
-          text: (type === 'operational' ? 'Product disposition: ' + str(active.product_disposition || '—') + ' · ' : '') +
-            'Notes: ' + str(active.notes || '—') }));
         card.append(el('div', { class: 'form-actions' },
           el('button', {
             type: 'button', class: 'btn btn-secondary', text: 'Download log',

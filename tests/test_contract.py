@@ -192,6 +192,10 @@ class ContractTests(unittest.TestCase):
         self.assertIn("<h3>Pre-Shipment Review</h3>", rendered)
         self.assertIn('data-haccp-preshipment', haccp)
         self.assertIn("p_preshipment_initials", haccp)
+        self.assertLess(form.index("form.append(el('div', { class: 'field-grid' }, fields))"),
+                        form.index("form.append(buildPreshipmentBlock(previous))"))
+        self.assertLess(rendered.index("<strong>Notes:</strong>"),
+                        rendered.index("<h3>Pre-Shipment Review</h3>"))
         self.assertIn("['General', items.general]", haccp)
         for heading in ("Slaughter — CCP1B", "Debone / Further Processing / Ground Production",
                         "Bone Broth Production — CCP4B", "Pet Treat Production [VDACS]"):
