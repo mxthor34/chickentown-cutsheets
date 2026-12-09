@@ -256,6 +256,7 @@ class ContractTests(unittest.TestCase):
         self.assertIn("health_check.sh", daily)
         self.assertIn("check_url", daily)
         self.assertIn("check_deploy", daily)
+        self.assertIn("warn()", daily)
 
     def test_schema_has_tables_triggers_and_rls(self):
         for obj in ("cutsheet_submissions", "cutsheet_edit_requests", "cutsheet_audit",
