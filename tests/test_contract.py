@@ -175,7 +175,7 @@ class ContractTests(unittest.TestCase):
         form = haccp[form_start:form_end]
         self.assertIn("type: 'checkbox'", form)
         self.assertNotIn("text: 'N/A'", form)
-        self.assertNotIn("corrective_action", form)
+        self.assertNotIn("haccpField('Corrective action'", form)
         self.assertIn("type === 'operational'", form)
         import importlib.util
         binder_path = os.path.join(os.path.dirname(ROOT), "Downloads/dashboard/repo/scripts/export_haccp_binder.py")
@@ -197,6 +197,13 @@ class ContractTests(unittest.TestCase):
         self.assertLess(rendered.index("<strong>Notes:</strong>"),
                         rendered.index("<h3>Pre-Shipment Review</h3>"))
         self.assertIn("['General', items.general]", haccp)
+        index = read("staff/index.html")
+        self.assertIn("haccp-infrequent", index)
+        for kind in ("corrective_action", "calibration", "gf_sanitation", "ccp1b"):
+            self.assertIn(kind, haccp)
+            self.assertIn(kind, exporter)
+        self.assertNotIn("retraining or improvement noted", haccp)
+        self.assertNotIn("retraining or improvement noted", exporter)
         for heading in ("Slaughter — CCP1B", "Debone / Further Processing / Ground Production",
                         "Bone Broth Production — CCP4B", "Pet Treat Production [VDACS]"):
             self.assertIn(heading, haccp)

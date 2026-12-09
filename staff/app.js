@@ -45,12 +45,17 @@
   var HACCP_TITLES = {
     pre_op: 'Pre-Operational Sanitation',
     operational: 'Operational Sanitation',
-    post_op: 'Post-Operational Sanitation'
+    post_op: 'Post-Operational Sanitation',
+    corrective_action: 'Corrective Actions Log',
+    calibration: 'Thermometer & Scale Calibration Logs',
+    gf_sanitation: 'Establishment, Grounds, and Facilities Sanitation Log',
+    ccp1b: 'CCP1B Antimicrobial Intervention & Fecal Inspection Log'
   };
+  var INFREQUENT_TYPES = ['corrective_action', 'calibration', 'gf_sanitation', 'ccp1b'];
   var HACCP_ITEMS = {
     pre_op: [
       ['preop_organoleptic', 'Initial organoleptic inspection — no organic debris on surfaces or equipment; slaughter areas checked for pests'],
-      ['preop_residue_wash', 'If residues found: detergent & hot-water wash completed; retraining or improvement noted'],
+      ['preop_residue_wash', 'If residues found: detergent & hot-water wash completed'],
       ['preop_thermometer_calibration', 'Thermometer calibration checked (Mondays; N/A on other days)'],
       ['preop_sanitizer_concentration', 'Sanitizer concentrations verified with test strips (200 ppm bleach, 500 ppm PAA)'],
       ['preop_equipment_disassembly', 'Disassemblable equipment (grinders, mixers) taken apart for adequate sanitation'],
@@ -106,6 +111,40 @@
 
     }
   };
+  HACCP_ITEMS.corrective_action = [
+    ['ca_product', 'Product', 'text'],
+    ['ca_lot', 'Lot #', 'text'],
+    ['ca_deviation', 'Deviation', 'text'],
+    ['ca_rca', 'Root cause analysis (RCA)', 'text'],
+    ['ca_rca_solution', 'RCA solution', 'text'],
+    ['ca_action', 'Corrective action taken', 'text']
+  ];
+  HACCP_ITEMS.calibration = [
+    ['cal_kind', 'Instrument (thermometer or scale)', 'text'],
+    ['cal_id', 'Instrument ID', 'text'],
+    ['cal_reference', 'Reference reading / mass', 'text'],
+    ['cal_test', 'Test reading', 'text'],
+    ['cal_adjusted', 'Adjustment made (checked = yes)', 'bool']
+  ];
+  HACCP_ITEMS.gf_sanitation = [
+    ['gf_walls_floor_ceiling', 'Walls, floor and ceiling sound and in good repair'],
+    ['gf_cleanliness', 'Walls, floors, ceilings, drainage tracks, racks, bins and trays clean; no physical contamination risks'],
+    ['gf_vermin', 'Doors, windows and outside openings prevent entrance of vermin'],
+    ['gf_lighting', 'Lighting sufficient in production, storage, cleaning, hand-wash, locker and toilet areas'],
+    ['gf_ventilation', 'Ventilation controls odors, vapors and condensation'],
+    ['gf_plumbing', 'Plumbing removes waste properly (no backflow or standing water)'],
+    ['gf_locker_toilet', 'Locker room, toilet and sinks sanitary and in good repair'],
+    ['gf_cooler_freezer', 'Freezer/refrigeration organized, labeled, off floor, clean'],
+    ['gf_compost', 'Organic waste composted properly with sufficient carbon material']
+  ];
+  HACCP_ITEMS.ccp1b = [
+    ['ccp_time', 'Time of check', 'text'],
+    ['ccp_visual_pass', 'Visual inspection for fecal matter/ingesta passed', 'bool'],
+    ['ccp_spray_complete', 'Complete 500 ppm PAA spray with even cavity/carcass coverage', 'bool'],
+    ['ccp_rack', 'Rack #', 'text'],
+    ['ccp_feet_bin', 'Feet bin', 'text']
+  ];
+
   var HACCP_TYPES = ['pre_op', 'operational', 'post_op'];
 
   // Labels mirror CONTRACT.md so the diff view reads like the paper form.
@@ -689,6 +728,7 @@
   function haccpResult(value) {
     if (value === true) return 'Done';
     if (value === false) return 'Not done';
+    if (typeof value === 'string' && value) return value;
     return '—';
   }
 
@@ -732,16 +772,22 @@
     haccpItemGroups(type).forEach(function (group) {
       if (group[0]) form.append(el('h4', { text: group[0] }));
       group[1].forEach(function (item) {
-        var input = el('input', { type: 'checkbox', 'data-haccp-item': item[0] });
-        if (previous && previous.answers && hasOwn(previous.answers, item[0])) {
-          input.checked = previous.answers[item[0]] === true;
+        var saved = previous && previous.answers && hasOwn(previous.answers, item[0])
+          ? previous.answers[item[0]] : null;
+        if (item[2] === 'text') {
+          var text = el('input', { type: 'text', 'data-haccp-answer': item[0] });
+          if (saved != null) text.value = String(saved);
+          form.append(el('div', { class: 'field' }, el('label', { text: item[1] }), text));
+          return;
         }
+        var input = el('input', { type: 'checkbox', 'data-haccp-item': item[0] });
+        if (saved != null) input.checked = saved === true;
         form.append(el('div', { class: 'haccp-item' },
           el('label', { class: 'haccp-check' }, input, document.createTextNode(' ' + item[1]))));
       });
     });
     var fields = [haccpField('Initials', 'initials', previous ? previous.initials : '')];
-    if (type === 'operational') {
+    if (type === 'operational' || type === 'corrective_action') {
       fields.push(haccpField('Product disposition', 'product_disposition',
         previous ? previous.product_disposition : ''));
     }
@@ -765,7 +811,12 @@
       answers[input.getAttribute('data-haccp-item')] = input.checked;
       if (!input.checked) incomplete = true;
     });
-    if (incomplete) { toast('Check every completed item before submitting.', 'error'); return; }
+    Array.prototype.forEach.call(form.querySelectorAll('[data-haccp-answer]'), function (input) {
+      answers[input.getAttribute('data-haccp-answer')] = input.value.trim();
+    });
+    if (incomplete && HACCP_TYPES.indexOf(type) !== -1) {
+      toast('Check every completed item before submitting.', 'error'); return;
+    }
     if (previous && !str(els.haccpDate.value)) { toast('Select a date before submitting.', 'error'); return; }
     var fields = {};
     Array.prototype.forEach.call(form.querySelectorAll('[data-haccp-field]'), function (input) {
@@ -876,7 +927,7 @@
   function renderHaccp() {
     if (!els.haccpForms) return;
     var date = haccpDateValue();
-    var cards = HACCP_TYPES.map(function (type) {
+    var cards = HACCP_TYPES.concat(INFREQUENT_TYPES).map(function (type) {
       var active = haccpActive(date, type);
       var card = el('div', { class: 'card haccp-card' }, el('h3', { text: HACCP_TITLES[type] }));
       if (active) {
@@ -916,7 +967,9 @@
       }
       return card;
     });
-    els.haccpForms.replaceChildren.apply(els.haccpForms, cards);
+    els.haccpForms.replaceChildren.apply(els.haccpForms, cards.slice(0, HACCP_TYPES.length));
+    els.haccpInfrequentForms.replaceChildren.apply(
+      els.haccpInfrequentForms, cards.slice(HACCP_TYPES.length));
     renderHaccpHistory();
   }
 
@@ -1558,6 +1611,7 @@
       editBadge: document.getElementById('edit-badge'),
       haccpDate: document.getElementById('haccp-date'),
       haccpForms: document.getElementById('haccp-forms'),
+      haccpInfrequentForms: document.getElementById('haccp-infrequent-forms'),
       haccpHistory: document.getElementById('haccp-history'),
       haccpError: document.getElementById('haccp-error'),
       refreshHaccp: document.getElementById('refresh-haccp'),

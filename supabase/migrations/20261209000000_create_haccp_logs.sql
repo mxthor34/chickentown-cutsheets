@@ -17,7 +17,8 @@ $$;
 create table if not exists public.haccp_logs (
   id                  uuid primary key default gen_random_uuid(),
   log_date            date not null,
-  log_type            text not null check (log_type in ('pre_op', 'operational', 'post_op')),
+  log_type            text not null check (log_type in ('pre_op', 'operational', 'post_op',
+    'corrective_action', 'calibration', 'gf_sanitation', 'ccp1b')),
   answers             jsonb not null default '{}'::jsonb,
   initials            text not null default '',
   corrective_action   text not null default '',
@@ -103,7 +104,8 @@ declare
   new_id uuid;
 begin
   if not public.is_cps_manager() then raise exception 'Not authorized'; end if;
-  if p_log_type not in ('pre_op', 'operational', 'post_op') then
+  if p_log_type not in ('pre_op', 'operational', 'post_op',
+     'corrective_action', 'calibration', 'gf_sanitation', 'ccp1b') then
     raise exception 'Invalid HACCP log type';
   end if;
   if p_log_date is null or p_log_date < date '2020-01-01'
@@ -123,7 +125,7 @@ begin
       'postop_thorough_rinse','postop_bleach_contact','postop_cold_rinse',
       'postop_equipment_reset','postop_aprons','postop_final_inspection'
     ]
-    else array[
+    when 'operational' then array[
       'op_sanitation','op_cross_contamination','op_pre_break','op_waste',
       'op_allergen_control','op_cooler','op_packaging','op_chemicals',
       'op_employee_health','op_slaughter_dressing','op_paw_batches',
@@ -131,6 +133,20 @@ begin
       'op_post_processing_temp','op_broth_separated','op_broth_sealed_transport',
       'op_broth_separated_storage','op_pet_treat_separated','op_pet_treat_sanitary'
     ]
+    when 'corrective_action' then array[
+      'ca_product','ca_lot','ca_deviation','ca_rca','ca_rca_solution','ca_action'
+    ]
+    when 'calibration' then array[
+      'cal_kind','cal_id','cal_reference','cal_test','cal_adjusted'
+    ]
+    when 'gf_sanitation' then array[
+      'gf_walls_floor_ceiling','gf_cleanliness','gf_vermin','gf_lighting',
+      'gf_ventilation','gf_plumbing','gf_locker_toilet','gf_cooler_freezer','gf_compost'
+    ]
+    when 'ccp1b' then array[
+      'ccp_time','ccp_visual_pass','ccp_spray_complete','ccp_rack','ccp_feet_bin'
+    ]
+    else array[]::text[]
   end;
 
   if jsonb_typeof(p_answers) is distinct from 'object' then
@@ -141,8 +157,13 @@ begin
   end if;
   for k, v in select key, value from jsonb_each(p_answers) loop
     if not (k = any(allowed)) then raise exception 'Unknown checklist item %', k; end if;
-    if jsonb_typeof(v) <> 'boolean' then
-      raise exception 'Checklist item % must be a checkbox value', k;
+    if p_log_type in ('pre_op', 'operational', 'post_op') then
+      if jsonb_typeof(v) <> 'boolean' then
+        raise exception 'Checklist item % must be a checkbox value', k;
+      end if;
+    elsif jsonb_typeof(v) not in ('boolean', 'string')
+          or (jsonb_typeof(v) = 'string' and length(v #>> '{}') > 500) then
+      raise exception 'Invalid value for %', k;
     end if;
   end loop;
   if btrim(coalesce(p_initials, '')) = '' or length(p_initials) > 20 then
