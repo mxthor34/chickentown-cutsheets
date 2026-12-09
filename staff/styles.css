@@ -272,6 +272,40 @@ textarea { font: inherit; }
 .haccp-form .field-grid { margin-top: 1rem; }
 .haccp-form .form-actions { margin-top: 1rem; }
 
+/* ---------- Temperature ---------- */
+.temp-chart {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: .75rem; margin-bottom: 1rem;
+}
+.temp-svg { display: block; width: 100%; height: auto; }
+.temp-axis-label { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.temp-legend {
+  display: flex; flex-wrap: wrap; gap: .4rem 1.1rem;
+  padding: .5rem .25rem 0; font-size: .85rem; color: var(--muted);
+}
+.temp-legend-item { display: inline-flex; align-items: center; gap: .4rem; }
+.temp-swatch {
+  width: 12px; height: 12px; border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, .12); flex: 0 0 12px;
+}
+.temp-summary { margin: 0 0 1rem; }
+.temp-summary p { margin: 0; }
+.temp-actions {
+  display: flex; flex-wrap: wrap; gap: .75rem; align-items: center;
+  margin: 1rem 0;
+}
+.temp-register {
+  margin-top: 1.5rem; padding: .75rem 1rem; border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--card);
+}
+.temp-register > summary { cursor: pointer; font-weight: 600; }
+.temp-register[open] > summary { margin-bottom: .75rem; }
+.temp-device-form {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: .75rem 1rem; align-items: end; margin-top: .5rem;
+}
+.temp-device-form .btn { align-self: end; }
+
 /* ---------- Responsive / print ---------- */
 @media (max-width: 700px) {
   .app-header { align-items: flex-start; }
@@ -283,7 +317,8 @@ textarea { font: inherit; }
 
 @media print {
   body { background: #fff; }
-  .app-header, .tabs, .farm-bar, .filters, .view-heading, .btn, .toast { display: none !important; }
+  .app-header, .tabs, .farm-bar, .filters, .view-heading, .btn, .toast,
+  .temp-actions, .temp-register { display: none !important; }
   .app-main { padding: 0; max-width: none; }
   .card { box-shadow: none; break-inside: avoid; page-break-inside: avoid; }
   .table-wrap { overflow: visible; border: 0; }

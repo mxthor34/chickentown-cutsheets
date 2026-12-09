@@ -12,11 +12,21 @@ Leave any starter README/license unchecked when creating the GitHub repo.
 
 ## 2. Apply the database schema
 
-In the Supabase SQL editor, run
-`supabase/migrations/20261203000000_create_cutsheet.sql`. It is idempotent.
+In the Supabase SQL editor, run these in order (all are idempotent):
+
+1. `supabase/migrations/20261203000000_create_cutsheet.sql`
+2. `supabase/migrations/20261209000000_create_haccp_logs.sql`
+3. `supabase/migrations/20261210000000_create_temperature_logs.sql`
+4. `supabase/migrations/20261211000000_temperature_per_channel_limits.sql`
+   (idempotent; adds per-channel labels and limits. Only strictly needed if
+   step 3 was already applied before those fields were added, but safe to run
+   in all cases)
 
 Verify these exist: `cutsheet_submissions`, `cutsheet_edit_requests`,
-`cutsheet_audit`, and functions `approve_cutsheet_edit`, `reject_cutsheet_edit`.
+`cutsheet_audit`, functions `approve_cutsheet_edit`, `reject_cutsheet_edit`,
+`haccp_logs`, `haccp_log_audit`, `submit_haccp_log`, `temp_devices`,
+`temp_readings`, `temp_ingest_audit`, `temp_export_audit`, `register_temp_device`,
+`begin_temp_export` and `finalize_temp_export`.
 
 ## 3. Create the manager login
 
@@ -54,6 +64,37 @@ URLs after deploy:
    between them.
 4. Submit an edit from the client form, confirm it appears as pending in the
    staff dashboard, then approve or reject it.
+
+## 6. Temperature ingest (can be configured before buying devices)
+
+The Temperature tab works from day one with no hardware: it shows an empty
+chart and lets a manager register probes in advance. To connect devices later:
+
+1. Set the webhook secret and deploy the function (from the repo root):
+
+   ```bash
+   supabase secrets set INGEST_SECRET="$(openssl rand -hex 24)"
+   supabase functions deploy ingest-temp --no-verify-jwt
+   ```
+
+   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are supplied automatically.
+
+2. Create a ChirpStack HTTP integration or The Things Stack webhook pointing to
+   `https://<project-ref>.supabase.co/functions/v1/ingest-temp`, with header
+   `x-ingest-secret: <the INGEST_SECRET value>`. Full steps and a test `curl`
+   are in `supabase/functions/ingest-temp/README.md`.
+
+3. On the staff dashboard, open **Temperature → Register a Dragino probe** and
+   enter the DevEUI from the device label. Nothing is recorded until a device
+   with a registered DevEUI actually joins the network and uplinks.
+
+4. When the hardware arrives: confirm the frequency band matches the gateway,
+   register the device in ChirpStack/TTN with its OTAA keys, set the reporting
+   interval (the LTC2 default is 20 minutes; use 1–5 minutes or alarm mode for
+   critical limits), and record the calibration certificate in the probe form.
+
+5. Send the documented test payload from the function README to verify the
+   whole path before commissioning the real probe.
 
 ## Security notes
 

@@ -10,6 +10,10 @@ financial dashboard.
 Client phone (shared PWA link, self-entered farm name/phone)
    → Supabase: cutsheet_submissions + cutsheet_edit_requests + cutsheet_audit
    → Staff dashboard (GitHub Pages, reads Supabase directly)
+
+Dragino LoRaWAN probe → gateway → ChirpStack / TTN webhook
+   → Supabase Edge Function (ingest-temp) → temp_readings + audit tables
+   → Staff dashboard Temperature tab (same manager login)
 ```
 
 There is no local bridge and no CSV archive. Supabase is the data store; git is
@@ -18,7 +22,8 @@ the version control/backup.
 - `web/` — client cut-sheet PWA (broiler/turkey switch, multi-select options)
 - `staff/` — staff dashboard (bird-flow view, farm/date/species filters,
   pending-edit approvals behind a manager login)
-- `supabase/migrations/` — tables, RLS policies, audit trigger, approve/reject RPCs
+- `supabase/migrations/` — tables, RLS policies, audit triggers, approve/reject and temperature RPCs
+- `supabase/functions/ingest-temp/` — webhook decoder that appends Dragino readings
 - `tests/` — contract and logic checks
 - `.github/workflows/deploy-pages.yml` — stages and deploys only the two apps (never SQL, tests or docs)
 
@@ -45,6 +50,8 @@ Both apps are served from the same GitHub Pages site:
 - [x] GitHub Pages deployed
 - [x] Dedicated Supabase project (separate from RBF)
 - [x] Pilot: submit, staff view, multi-farm toggle, and edit approval verified
+- [x] Temperature tab scaffold, schema/RPCs and ingest webhook (probes can be registered before purchase)
+- [ ] Dragino hardware purchased, webhook connected, and end-to-end uplink verified
 
 See `CONTRACT.md` for exact field names and REST endpoints, and `SETUP.md`
 for deployment steps.

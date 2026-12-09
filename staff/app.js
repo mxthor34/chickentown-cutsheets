@@ -33,7 +33,9 @@
     selectedFarm: '',     // '' means "All farms"
     current: null,        // submission currently open in detail view
     haccpLogs: [],        // HACCP sanitation logs, newest first
-    view: 'list'          // list | detail | edits | haccp
+    tempReadings: [],     // temperature readings in the selected range
+    tempDevices: [],      // registered Dragino probes
+    view: 'list'          // list | detail | edits | haccp | temp
   };
 
   var els = {};
@@ -600,6 +602,8 @@
     state.submissions = [];
     state.editRequests = [];
     state.haccpLogs = [];
+    state.tempReadings = [];
+    state.tempDevices = [];
     state.pendingBySubmission = new Map();
     state.selectedFarm = '';
     state.current = null;
@@ -680,30 +684,36 @@
   }
 
   function refreshAll() {
-    return Promise.allSettled([fetchSubmissions(), fetchEditRequests(), fetchHaccpLogs()]).then(function (results) {
+    var jobs = [
+      { run: fetchSubmissions, what: 'submissions', errorEl: els.listError },
+      { run: fetchEditRequests, what: 'pending edits', errorEl: els.editsError },
+      { run: fetchHaccpLogs, what: 'HACCP logs', errorEl: els.haccpError },
+      { run: fetchTempDevices, what: 'temperature probes', errorEl: els.tempError },
+      { run: fetchTempReadings, what: 'temperature readings', errorEl: els.tempError }
+    ];
+    return Promise.allSettled(jobs.map(function (job) { return job.run(); })).then(function (results) {
       results.forEach(function (result, index) {
-        if (result.status !== 'rejected') return;
-        var what = index === 0 ? 'submissions' : (index === 1 ? 'pending edits' : 'HACCP logs');
-        var message = 'Could not load ' + what + ': ' + result.reason.message;
-        if (index === 0) showInline(els.listError, message);
-        else if (index === 1) showInline(els.editsError, message);
-        else showInline(els.haccpError, message);
-        toast(message, 'error');
+        var job = jobs[index];
+        if (result.status === 'rejected') {
+          var message = 'Could not load ' + job.what + ': ' + result.reason.message;
+          showInline(job.errorEl, message);
+          toast(message, 'error');
+        } else if (job.errorEl !== els.tempError) {
+          hideInline(job.errorEl);
+        } else if (results[3].status === 'fulfilled' && results[4].status === 'fulfilled') {
+          // Both temperature reads must succeed before clearing a shared error.
+          hideInline(els.tempError);
+        }
       });
-      if (results[0].status === 'fulfilled') {
-        hideInline(els.listError);
-        renderFarmPicker();
-      }
-      if (results[1].status === 'fulfilled') {
-        hideInline(els.editsError);
-        renderEditBadge();
-      }
-      if (results[2].status === 'fulfilled') hideInline(els.haccpError);
+      if (results[0].status === 'fulfilled') renderFarmPicker();
+      if (results[1].status === 'fulfilled') renderEditBadge();
+      if (results[3].status === 'fulfilled') renderTempDeviceOptions();
       renderHaccp();
       buildPendingCounts();
       renderList();
       if (state.view === 'edits') renderEdits();
       if (state.view === 'detail') renderDetail();
+      if (state.view === 'temp') renderTemp();
     });
   }
 
@@ -1072,10 +1082,475 @@
     renderHaccpHistory();
   }
 
+  // -------------------------------------------------------- temperature page
+  // Readings are appended by the ingest Edge Function, not by this browser.
+  // The PWA only reads REST views and calls manager-only RPCs, exactly like
+  // the HACCP page. No third-party chart library: the SVG is built by hand so
+  // the service worker can cache the whole shell and the page works offline.
+  var TEMP_COLORS = ['#1b5c41', '#b45309', '#2563eb', '#a51d2d', '#7c3aed', '#0f766e'];
+
+  function pad2(value) { return ('0' + value).slice(-2); }
+
+  function tempEnsureRange() {
+    if (!els.tempFrom || els.tempFrom.value) return;
+    var to = new Date();
+    var from = new Date(to.getTime() - 24 * 60 * 60 * 1000);
+    function inputValue(d) {
+      return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
+        'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    }
+    els.tempFrom.value = inputValue(from);
+    els.tempTo.value = inputValue(to);
+  }
+
+  function fetchTempDevices() {
+    return apiFetch(SUPABASE_URL + '/rest/v1/temp_devices?select=*&active=eq.true&order=label.asc')
+      .then(function (res) {
+        // The tables may not be migrated yet. Treat that as "no probes yet"
+        // rather than an error toast on every sign-in.
+        if (res.status === 404) return [];
+        return readJson(res);
+      })
+      .then(function (rows) {
+        if (!Array.isArray(rows)) throw new Error('Unexpected probe response.');
+        state.tempDevices = rows;
+      });
+  }
+
+  function fetchTempReadings() {
+    tempEnsureRange();
+    var params = ['select=*', 'order=time.asc', 'limit=5000'];
+    if (els.tempFrom && els.tempFrom.value) {
+      params.push('time=gte.' + encodeURIComponent(new Date(els.tempFrom.value).toISOString()));
+    }
+    if (els.tempTo && els.tempTo.value) {
+      params.push('time=lt.' + encodeURIComponent(new Date(els.tempTo.value).toISOString()));
+    }
+    var device = els.tempDevice ? els.tempDevice.value : '';
+    if (device) params.push('device_eui=eq.' + encodeURIComponent(device));
+    return apiFetch(SUPABASE_URL + '/rest/v1/temp_readings?' + params.join('&'))
+      .then(function (res) {
+        if (res.status === 404) return [];  // tables not migrated yet
+        return readJson(res);
+      })
+      .then(function (rows) {
+        if (!Array.isArray(rows)) throw new Error('Unexpected temperature response.');
+        state.tempReadings = rows;
+      });
+  }
+
+  function tempDeviceFor(eui) {
+    for (var i = 0; i < state.tempDevices.length; i++) {
+      if (state.tempDevices[i].dev_eui === eui) return state.tempDevices[i];
+    }
+    return null;
+  }
+
+  function tempLimits(device, channel) {
+    if (!device) return { min: null, max: null };
+    var prefix = Number(channel) === 2 ? 'threshold2_' : 'threshold1_';
+    return {
+      min: device[prefix + 'min'] != null ? Number(device[prefix + 'min']) : null,
+      max: device[prefix + 'max'] != null ? Number(device[prefix + 'max']) : null
+    };
+  }
+
+  function tempChannelLabel(reading) {
+    if (reading.channel_label) return str(reading.channel_label);
+    var device = tempDeviceFor(reading.device_eui);
+    if (!device) return str(reading.device_eui);
+    return Number(reading.channel) === 2
+      ? str(device.channel2_label || device.label)
+      : str(device.channel1_label || device.label);
+  }
+
+  function renderTempDeviceOptions() {
+    if (!els.tempDevice) return;
+    var previous = els.tempDevice.value;
+    var options = [el('option', { value: '', text: 'All probes' })].concat(state.tempDevices.map(function (d) {
+      return el('option', {
+        value: d.dev_eui,
+        text: (d.label || d.dev_eui) + (d.location ? ' — ' + d.location : '')
+      });
+    }));
+    els.tempDevice.replaceChildren.apply(els.tempDevice, options);
+    if (previous && !state.tempDevices.some(function (d) { return d.dev_eui === previous; })) previous = '';
+    els.tempDevice.value = previous;
+  }
+
+  function tempVisibleReadings() {
+    var device = els.tempDevice ? els.tempDevice.value : '';
+    var channel = els.tempChannel ? els.tempChannel.value : '';
+    return state.tempReadings.filter(function (r) {
+      if (device && r.device_eui !== device) return false;
+      if (channel && String(r.channel) !== channel) return false;
+      return r.temperature_c != null && isFinite(Number(r.temperature_c));
+    }).sort(function (a, b) { return Date.parse(a.time) - Date.parse(b.time); });
+  }
+
+  function formatTempTime(value, withDate) {
+    var d = new Date(value);
+    if (isNaN(d.getTime())) return str(value);
+    var clock = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    return withDate
+      ? d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + clock
+      : clock;
+  }
+
+  function svgEl(tag, attrs, children) {
+    var node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attrs || {}).forEach(function (key) {
+      var value = attrs[key];
+      if (value == null || value === false) return;
+      if (key === 'text') node.textContent = String(value);
+      else node.setAttribute(key, String(value));
+    });
+    if (children) {
+      (Array.isArray(children) ? children : [children]).forEach(function (child) {
+        if (child != null) node.append(child);
+      });
+    }
+    return node;
+  }
+
+  function renderTempChart(rows) {
+    if (!els.tempChart) return;
+    if (!rows.length) {
+      els.tempChart.replaceChildren();
+      return;
+    }
+
+    var width = 900, height = 280;
+    var left = 58, right = 18, top = 16, bottom = 38;
+    var plotW = width - left - right;
+    var plotH = height - top - bottom;
+
+    var selected = els.tempDevice ? els.tempDevice.value : '';
+    var lows = [], highs = [];
+    rows.forEach(function (r) {
+      if (selected && r.device_eui !== selected) return;
+      var limits = tempLimits(tempDeviceFor(r.device_eui), r.channel);
+      if (limits.min != null) lows.push(limits.min);
+      if (limits.max != null) highs.push(limits.max);
+    });
+    var bounds = rows.map(function (r) { return Number(r.temperature_c); });
+    var low = lows.length ? Math.min.apply(null, lows) : Infinity;
+    var high = highs.length ? Math.max.apply(null, highs) : -Infinity;
+    var min = Math.min.apply(null, bounds.concat(isFinite(low) ? [low] : []));
+    var max = Math.max.apply(null, bounds.concat(isFinite(high) ? [high] : []));
+    var pad = Math.max((max - min) * 0.12, 0.5);
+    min -= pad; max += pad;
+    if (max === min) { max += 1; min -= 1; }
+
+    var t0 = Date.parse(rows[0].time);
+    var t1 = Date.parse(rows[rows.length - 1].time);
+    if (!(t1 > t0)) t1 = t0 + 60000;
+    function xOf(iso) { return left + (Date.parse(iso) - t0) / (t1 - t0) * plotW; }
+    function yOf(value) { return top + (max - Number(value)) / (max - min) * plotH; }
+
+    var svg = svgEl('svg', {
+      viewBox: '0 0 ' + width + ' ' + height,
+      class: 'temp-svg',
+      preserveAspectRatio: 'xMidYMid meet',
+      role: 'img',
+      'aria-label': 'Temperature over time'
+    });
+
+    // One critical-limit band per device/channel, so two probes on the same
+    // LTC2 can have different limits.
+    var drawnBands = {};
+    rows.forEach(function (r) {
+      var key = r.device_eui + ':' + r.channel;
+      if (drawnBands[key]) return;
+      drawnBands[key] = true;
+      var limits = tempLimits(tempDeviceFor(r.device_eui), r.channel);
+      if (limits.min != null && limits.max != null && limits.max > limits.min) {
+        svg.append(svgEl('rect', {
+          x: left, y: yOf(limits.max), width: plotW,
+          height: Math.max(yOf(limits.min) - yOf(limits.max), 1),
+          fill: '#e2f1e9', 'fill-opacity': '0.35'
+        }));
+      }
+    });
+
+    // Horizontal grid + labels.
+    for (var i = 0; i <= 4; i++) {
+      var value = min + (max - min) * (4 - i) / 4;
+      var y = top + plotH * i / 4;
+      svg.append(svgEl('line', {
+        x1: left, y1: y, x2: left + plotW, y2: y,
+        stroke: '#d7e0d9', 'stroke-width': '1'
+      }));
+      svg.append(svgEl('text', {
+        x: left - 8, y: y + 4, 'text-anchor': 'end', class: 'temp-axis-label',
+        text: value.toFixed(1)
+      }));
+    }
+    svg.append(svgEl('text', {
+      x: left - 8, y: top - 3, 'text-anchor': 'end', class: 'temp-axis-label', text: '°C'
+    }));
+
+    // Time axis: start, middle and end.
+    [0, 0.5, 1].forEach(function (fraction) {
+      var at = t0 + (t1 - t0) * fraction;
+      var label = formatTempTime(new Date(at).toISOString(), t1 - t0 > 36 * 3600 * 1000);
+      svg.append(svgEl('text', {
+        x: left + plotW * fraction, y: height - 12,
+        'text-anchor': fraction === 0 ? 'start' : (fraction === 1 ? 'end' : 'middle'),
+        class: 'temp-axis-label', text: label
+      }));
+    });
+
+    // Break lines at gaps in the data so outages are visible, never smoothed over.
+    var times = rows.map(function (r) { return Date.parse(r.time); }).sort(function (a, b) { return a - b; });
+    var deltas = [];
+    for (var j = 1; j < times.length; j++) deltas.push(times[j] - times[j - 1]);
+    deltas.sort(function (a, b) { return a - b; });
+    var medianGap = deltas.length ? deltas[Math.floor(deltas.length / 2)] : 300000;
+    var gapLimit = Math.max(medianGap * 3, 60000);
+
+    var series = {};
+    rows.forEach(function (r) {
+      var key = r.device_eui + ':' + r.channel;
+      if (!series[key]) series[key] = [];
+      series[key].push(r);
+    });
+    Object.keys(series).sort().forEach(function (key, index) {
+      var points = series[key];
+      var color = TEMP_COLORS[index % TEMP_COLORS.length];
+      var segments = [[]];
+      points.forEach(function (r, k) {
+        if (k && Date.parse(r.time) - Date.parse(points[k - 1].time) > gapLimit) segments.push([]);
+        segments[segments.length - 1].push(r);
+      });
+      segments.forEach(function (segment) {
+        if (segment.length === 1) {
+          svg.append(svgEl('circle', {
+            cx: xOf(segment[0].time), cy: yOf(segment[0].temperature_c),
+            r: 2.5, fill: color
+          }));
+          return;
+        }
+        svg.append(svgEl('polyline', {
+          points: segment.map(function (r) {
+            return xOf(r.time).toFixed(1) + ',' + yOf(r.temperature_c).toFixed(1);
+          }).join(' '),
+          fill: 'none', stroke: color, 'stroke-width': '2',
+          'stroke-linejoin': 'round', 'stroke-linecap': 'round'
+        }));
+      });
+      var last = points[points.length - 1];
+      svg.append(svgEl('circle', {
+        cx: xOf(last.time), cy: yOf(last.temperature_c), r: 3.5, fill: color
+      }));
+    });
+
+    var legend = el('div', { class: 'temp-legend' });
+    Object.keys(series).sort().forEach(function (key, index) {
+      var first = series[key][0];
+      legend.append(el('span', { class: 'temp-legend-item' },
+        el('span', {
+          class: 'temp-swatch',
+          style: 'background:' + TEMP_COLORS[index % TEMP_COLORS.length]
+        }),
+        document.createTextNode(tempChannelLabel(first) + ' · channel ' + first.channel)));
+    });
+    els.tempChart.replaceChildren(svg, legend);
+  }
+
+  function renderTempSummary(rows) {
+    if (!els.tempSummary) return;
+    if (!rows.length) { els.tempSummary.replaceChildren(); return; }
+    var values = rows.map(function (r) { return Number(r.temperature_c); });
+    var min = Math.min.apply(null, values);
+    var max = Math.max.apply(null, values);
+    var avg = values.reduce(function (a, b) { return a + b; }, 0) / values.length;
+    var excursions = rows.filter(function (r) {
+      var limits = tempLimits(tempDeviceFor(r.device_eui), r.channel);
+      var value = Number(r.temperature_c);
+      return (limits.min != null && value < limits.min) ||
+        (limits.max != null && value > limits.max);
+    }).length;
+    els.tempSummary.replaceChildren(el('p', {
+      class: 'muted',
+      text: rows.length + ' readings · min ' + min.toFixed(2) + ' °C · max ' + max.toFixed(2) +
+        ' °C · average ' + avg.toFixed(2) + ' °C · ' + excursions + ' outside registered limits'
+    }));
+  }
+
+  function renderTempHistory(rows) {
+    if (!els.tempHistory) return;
+    var cells = rows.slice().sort(function (a, b) {
+      return Date.parse(b.time) - Date.parse(a.time);
+    }).slice(0, 200).map(function (r) {
+      return [
+        el('span', { text: formatTempTime(r.time, true) }),
+        el('span', { text: tempChannelLabel(r) }),
+        el('span', { text: String(r.channel) }),
+        el('span', { text: r.temperature_c == null ? '—' : Number(r.temperature_c).toFixed(2) + ' °C' }),
+        el('span', { text: r.battery_v == null ? '—' : Number(r.battery_v).toFixed(2) + ' V' }),
+        el('span', { text: r.source === 'datalog_backfill' ? 'Recovered' : 'Live' }),
+        el('span', { text: (r.quality_flags && r.quality_flags.length) ? r.quality_flags.join(', ') : '—' })
+      ];
+    });
+    els.tempHistory.replaceChildren.apply(els.tempHistory, cells.map(function (row) {
+      return el('tr', {}, row.map(function (cell) { return el('td', {}, cell); }));
+    }));
+  }
+
+  function renderTemp() {
+    if (!els.tempChart) return;
+    tempEnsureRange();
+    var rows = tempVisibleReadings();
+    renderTempChart(rows);
+    renderTempSummary(rows);
+    renderTempHistory(rows);
+    if (els.tempEmpty) els.tempEmpty.classList.toggle('hidden', rows.length > 0);
+  }
+
+  function registerTempDevice(event) {
+    event.preventDefault();
+    hideInline(els.tempDeviceError);
+    hideInline(els.tempDeviceOk);
+    var eui = str(els.tdEui.value).trim().toLowerCase();
+    if (!/^[0-9a-f]{16}$/.test(eui)) {
+      showInline(els.tempDeviceError, 'DevEUI must be exactly 16 hexadecimal characters.');
+      return;
+    }
+    function optionalNumber(value) {
+      var text = str(value).trim();
+      return text === '' ? null : Number(text);
+    }
+    var body = {
+      p_dev_eui: eui,
+      p_label: str(els.tdLabel.value).trim(),
+      p_location: str(els.tdLocation.value).trim(),
+      p_decoder: str(els.tdDecoder.value),
+      p_probe_type: str(els.tdProbe.value).trim() || 'PT100',
+      p_channel1_label: str(els.tdLabel1.value).trim() || 'Channel 1',
+      p_channel2_label: str(els.tdLabel2.value).trim() || 'Channel 2',
+      p_calibration_ref: str(els.tdCalRef.value).trim(),
+      p_calibration_due: str(els.tdCalDue.value) || null,
+      p_threshold1_min: optionalNumber(els.tdMin1.value),
+      p_threshold1_max: optionalNumber(els.tdMax1.value),
+      p_threshold2_min: optionalNumber(els.tdMin2.value),
+      p_threshold2_max: optionalNumber(els.tdMax2.value)
+    };
+    els.tdSubmit.disabled = true;
+    callRpc('register_temp_device', body, 'Probe saved. It is ready for the device to join.')
+      .then(function () {
+        els.tempDeviceForm.reset();
+        showInline(els.tempDeviceOk, 'Probe ' + eui + ' is registered. Power on the device and attach the webhook; readings appear automatically.');
+      })
+      .catch(function (err) { showInline(els.tempDeviceError, 'Could not save probe: ' + err.message); })
+      .finally(function () { els.tdSubmit.disabled = false; });
+  }
+
+  function csvCell(value) {
+    var text = str(value);
+    return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+  }
+
+  function buildTempCsv(result) {
+    var meta = [
+      '# export_id,' + result.export_id,
+      '# generated_at_utc,' + result.generated_at,
+      '# generated_by,' + str(result.actor),
+      '# from_utc,' + result.from_time,
+      '# to_utc,' + result.to_time,
+      '# device_filter,' + str(result.device_filter || 'all'),
+      '# local_timezone,' + str((window.Intl && Intl.DateTimeFormat().resolvedOptions().timeZone) || ''),
+      '# record_count,' + result.rows.length,
+      '# note,Times are device timestamps when available; see quality_flags.'
+    ];
+    var header = 'timestamp_utc,timestamp_local,device_eui,probe_label,channel_label,location,channel,temperature_c,' +
+      'battery_v,f_port,f_cnt,source,quality_flags,calibration_ref';
+    var lines = result.rows.map(function (r) {
+      return [
+        r.time,
+        csvCell(formatTempTime(r.time, true)),
+        r.device_eui,
+        csvCell(r.probe_label),
+        csvCell(tempChannelLabel(r)),
+        csvCell(r.location),
+        r.channel,
+        r.temperature_c,
+        r.battery_v,
+        r.f_port,
+        r.f_cnt,
+        r.source,
+        csvCell((r.quality_flags || []).join(' ')),
+        csvCell(r.calibration_ref)
+      ].join(',');
+    });
+    return meta.concat([header]).concat(lines).join('\r\n') + '\r\n';
+  }
+
+  function sha256Hex(text) {
+    if (!window.crypto || !window.crypto.subtle || typeof TextEncoder === 'undefined') {
+      return Promise.resolve('');
+    }
+    return window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+      .then(function (buffer) {
+        return Array.prototype.map.call(new Uint8Array(buffer), function (byte) {
+          return pad2(byte.toString(16));
+        }).join('');
+      })
+      .catch(function () { return ''; });
+  }
+
+  function downloadText(filename, text, mime) {
+    if (typeof Blob === 'undefined' || !URL.createObjectURL) {
+      toast('This browser cannot download files.', 'error');
+      return;
+    }
+    var url = URL.createObjectURL(new Blob([text], { type: mime || 'text/plain;charset=utf-8' }));
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+
+  function exportTempCsv() {
+    if (!els.tempFrom || !els.tempTo) return;
+    tempEnsureRange();
+    var from = new Date(els.tempFrom.value).toISOString();
+    var to = new Date(els.tempTo.value).toISOString();
+    var device = els.tempDevice ? els.tempDevice.value : '';
+    els.tempExport.disabled = true;
+    apiFetch(SUPABASE_URL + '/rest/v1/rpc/begin_temp_export', {
+      method: 'POST',
+      body: JSON.stringify({ p_from: from, p_to: to, p_device_eui: device })
+    }).then(function (res) { return readJson(res); }).then(function (result) {
+      if (!result || !Array.isArray(result.rows)) throw new Error('Export returned no data.');
+      var csv = buildTempCsv(result);
+      return sha256Hex(csv).then(function (hash) {
+        if (hash) {
+          apiFetch(SUPABASE_URL + '/rest/v1/rpc/finalize_temp_export', {
+            method: 'POST',
+            body: JSON.stringify({
+              p_export_id: result.export_id,
+              p_sha256: hash,
+              p_row_count: result.rows.length
+            })
+          }).catch(function () { /* the CSV is still delivered; audit may be incomplete */ });
+        }
+        downloadText('temperature-' + result.from_time.slice(0, 10) + '-to-' +
+          result.to_time.slice(0, 10) + '.csv', csv, 'text/csv;charset=utf-8');
+        toast('Exported ' + result.rows.length + ' readings.', 'success');
+      });
+    }).catch(function (err) {
+      toast('Export failed: ' + err.message, 'error');
+    }).finally(function () { els.tempExport.disabled = false; });
+  }
+
   // ------------------------------------------------------------ views / nav
   function setView(view) {
     state.view = view;
-    ['list', 'detail', 'edits', 'haccp'].forEach(function (name) {
+    ['list', 'detail', 'edits', 'haccp', 'temp'].forEach(function (name) {
       els['view-' + name].classList.toggle('hidden', name !== view);
       var tab = els['tab-' + name];
       var active = name === view;
@@ -1088,6 +1563,7 @@
     if (view === 'edits') renderEdits();
     if (view === 'detail') renderDetail();
     if (view === 'haccp') renderHaccp();
+    if (view === 'temp') renderTemp();
     window.scrollTo(0, 0);
   }
 
@@ -1632,6 +2108,14 @@
     els.refreshEdits.addEventListener('click', function () { refreshAll(); });
     els.refreshHaccp.addEventListener('click', function () { refreshAll(); });
     els.haccpDate.addEventListener('change', renderHaccp);
+
+    els.refreshTemp.addEventListener('click', function () { refreshAll(); });
+    els.tempFrom.addEventListener('change', function () { fetchTempReadings().then(renderTemp).catch(function () {}); });
+    els.tempTo.addEventListener('change', function () { fetchTempReadings().then(renderTemp).catch(function () {}); });
+    els.tempDevice.addEventListener('change', function () { fetchTempReadings().then(renderTemp).catch(function () {}); });
+    els.tempChannel.addEventListener('change', renderTemp);
+    els.tempExport.addEventListener('click', exportTempCsv);
+    els.tempDeviceForm.addEventListener('submit', registerTempDevice);
     els.haccpDownloadMonth.addEventListener('click', function () {
       var month = str(els.haccpDate.value).slice(0, 7);
       var logs = state.haccpLogs.filter(function (r) { return str(r.log_date).slice(0, 7) === month; });
@@ -1640,7 +2124,7 @@
     });
     els.detailBack.addEventListener('click', function () { setView('list'); });
 
-    ['tab-list', 'tab-detail', 'tab-edits', 'tab-haccp'].forEach(function (id) {
+    ['tab-list', 'tab-detail', 'tab-edits', 'tab-haccp', 'tab-temp'].forEach(function (id) {
       els[id].addEventListener('click', function () { setView(els[id].getAttribute('data-view')); });
     });
 
@@ -1683,10 +2167,12 @@
       'tab-detail': document.getElementById('tab-detail'),
       'tab-edits': document.getElementById('tab-edits'),
       'tab-haccp': document.getElementById('tab-haccp'),
+      'tab-temp': document.getElementById('tab-temp'),
       'view-list': document.getElementById('view-list'),
       'view-detail': document.getElementById('view-detail'),
       'view-edits': document.getElementById('view-edits'),
       'view-haccp': document.getElementById('view-haccp'),
+      'view-temp': document.getElementById('view-temp'),
       detailBody: document.getElementById('detail-body'),
       detailHeading: document.getElementById('detail-heading'),
       detailBack: document.getElementById('detail-back'),
@@ -1714,7 +2200,35 @@
       haccpHistory: document.getElementById('haccp-history'),
       haccpError: document.getElementById('haccp-error'),
       refreshHaccp: document.getElementById('refresh-haccp'),
-      haccpDownloadMonth: document.getElementById('haccp-download-month')
+      haccpDownloadMonth: document.getElementById('haccp-download-month'),
+      refreshTemp: document.getElementById('refresh-temp'),
+      tempFrom: document.getElementById('temp-from'),
+      tempTo: document.getElementById('temp-to'),
+      tempDevice: document.getElementById('temp-device'),
+      tempChannel: document.getElementById('temp-channel'),
+      tempError: document.getElementById('temp-error'),
+      tempChart: document.getElementById('temp-chart'),
+      tempEmpty: document.getElementById('temp-empty'),
+      tempSummary: document.getElementById('temp-summary'),
+      tempHistory: document.getElementById('temp-history'),
+      tempExport: document.getElementById('temp-export'),
+      tempDeviceForm: document.getElementById('temp-device-form'),
+      tempDeviceError: document.getElementById('temp-device-error'),
+      tempDeviceOk: document.getElementById('temp-device-ok'),
+      tdEui: document.getElementById('td-eui'),
+      tdLabel: document.getElementById('td-label'),
+      tdLocation: document.getElementById('td-location'),
+      tdDecoder: document.getElementById('td-decoder'),
+      tdProbe: document.getElementById('td-probe'),
+      tdLabel1: document.getElementById('td-label-1'),
+      tdLabel2: document.getElementById('td-label-2'),
+      tdCalRef: document.getElementById('td-cal-ref'),
+      tdCalDue: document.getElementById('td-cal-due'),
+      tdMin1: document.getElementById('td-min-1'),
+      tdMax1: document.getElementById('td-max-1'),
+      tdMin2: document.getElementById('td-min-2'),
+      tdMax2: document.getElementById('td-max-2'),
+      tdSubmit: document.getElementById('td-submit')
     };
     wireEvents();
 

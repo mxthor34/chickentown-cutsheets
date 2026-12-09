@@ -277,5 +277,81 @@ class ContractTests(unittest.TestCase):
             self.assertIn(guard, self.schema)
 
 
+class TemperaturePageTests(unittest.TestCase):
+    def setUp(self):
+        self.index = read("staff/index.html")
+        self.app = read("staff/app.js")
+        self.css = read("staff/styles.css")
+        self.sw = read("staff/sw.js")
+        self.contract = read("CONTRACT.md")
+        self.setup = read("SETUP.md")
+        self.migration = read("supabase/migrations/20261210000000_create_temperature_logs.sql")
+        self.limits_migration = read("supabase/migrations/20261211000000_temperature_per_channel_limits.sql")
+        self.function = read("supabase/functions/ingest-temp/index.ts")
+        self.function_doc = read("supabase/functions/ingest-temp/README.md")
+
+    def test_tab_and_view_are_wired(self):
+        for token in ('id="tab-temp"', 'data-view="temp"', 'id="view-temp"',
+                      'id="temp-chart"', 'id="temp-device-form"',
+                      'id="td-min-1"', 'id="td-max-1"',
+                      'id="td-min-2"', 'id="td-max-2"',
+                      'id="td-label-1"', 'id="td-label-2"'):
+            self.assertIn(token, self.index)
+        for token in ("'tab-temp'", "'view-temp'", "'temp'",
+                      "function renderTempChart", "function renderTemp(",
+                      "function exportTempCsv", "function registerTempDevice",
+                      "function tempLimits", "function tempChannelLabel",
+                      "p_channel1_label", "p_channel2_label",
+                      "p_threshold1_min", "p_threshold2_max"):
+            self.assertIn(token, self.app)
+        self.assertIn(".temp-svg", self.css)
+        self.assertIn(".temp-register", self.css)
+
+    def test_new_shell_version_is_cached(self):
+        self.assertIn("v42", self.sw)
+        self.assertIn("app.js?v=42", self.index)
+        self.assertIn("res.status === 404", self.app)
+
+    def test_migration_has_tables_rpcs_and_audit(self):
+        for obj in ("temp_devices", "temp_readings", "temp_ingest_audit",
+                    "temp_export_audit", "register_temp_device", "begin_temp_export",
+                    "finalize_temp_export", "can_read_temperature",
+                    "temp_reading_dedupe"):
+            self.assertIn(obj, self.migration)
+        self.assertIn("enable row level security", self.migration)
+        self.assertIn("revoke all on public.temp_devices, public.temp_readings",
+                      self.migration)
+        self.assertIn("for select to authenticated using (public.can_read_temperature())",
+                      self.migration)
+        self.assertIn("security definer", self.migration)
+        for token in ("threshold1_min", "threshold1_max",
+                      "threshold2_min", "threshold2_max",
+                      "p_threshold1_min", "p_threshold2_max",
+                      "channel1_label", "channel2_label",
+                      "p_channel1_label", "p_channel2_label",
+                      "'channel_label'"):
+            self.assertIn(token, self.migration)
+        for token in ("add column if not exists threshold1_min",
+                      "add column if not exists channel1_label",
+                      "drop constraint if exists temp_device_thresholds",
+                      "drop function if exists public.register_temp_device",
+                      "'channel_label'"):
+            self.assertIn(token, self.limits_migration)
+
+    def test_ingest_decodes_both_device_families(self):
+        for token in ("decodeLtc2", "decodeLht65n", "x-ingest-secret",
+                      "resolution=ignore-duplicates", "PROBE_DISCONNECTED",
+                      "CLOCK_DRIFT", "datalog_backfill", "ChirpStack", "TTN"):
+            self.assertIn(token, self.function)
+        self.assertNotIn("SUPABASE_SERVICE_ROLE_KEY", self.index)
+        self.assertIn("INGEST_SECRET", self.function_doc)
+
+    def test_docs_and_contract_cover_temperature(self):
+        self.assertIn("## Temperature monitoring", self.contract)
+        self.assertIn("ingest-temp", self.setup)
+        self.assertIn("Temperature tab", read("staff/README.md"))
+        self.assertIn("temperature", read("README.md").lower())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

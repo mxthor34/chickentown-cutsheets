@@ -198,3 +198,51 @@ Staff-only (manager Supabase Auth) logs based on `CPS/HACCP/PRPs.odt`:
 - Retention: rows are included in the daily encrypted Supabase backup; a
   printable monthly binder is written to
   `/media/veracrypt1/CPS HACCP Logs/YYYY-MM/HACCP-YYYY-MM.html`.
+
+## Temperature monitoring (third staff page)
+
+The Temperature tab is a read-only view plus manager-only RPCs. No Dragino
+hardware is required for the UI to function: an empty range is an expected
+state, and probes can be registered before devices are purchased.
+
+- Tables: `temp_devices` (DevEUI, label, location, decoder, calibration
+  reference/due date, **separate labels and lower/upper limits for channel 1
+  and channel 2**), `temp_readings` (append-only),
+  `temp_ingest_audit`, `temp_export_audit`. Same manager/backup read policy as
+  HACCP via `public.can_read_temperature()`; anon has no access at all. The
+  browser has no INSERT/UPDATE/DELETE grant on any of them.
+- Reads: `GET {URL}/rest/v1/temp_devices?select=*&active=eq.true&order=label.asc`
+  and `GET {URL}/rest/v1/temp_readings?select=*&order=time.asc&limit=5000`
+  with the manager bearer token, filtered by `time=gte.<UTC>`, `time=lt.<UTC>`,
+  `device_eui=eq.<eui>`. Channel filtering is client-side.
+- Probe registration: `POST {URL}/rest/v1/rpc/register_temp_device` with
+  `p_dev_eui` (16 lowercase hex characters), `p_label`, `p_location`,
+  `p_decoder` (`ltc2` | `lht65n`), `p_probe_type`, `p_calibration_ref`,
+  `p_calibration_due`, `p_channel1_label`, `p_channel2_label`,
+  `p_threshold1_min`, `p_threshold1_max`, `p_threshold2_min`,
+  `p_threshold2_max`. Labels and limits are per channel, so two probes on one
+  LTC2 can have different names and different critical limits. The RPC is
+  manager-only and upserts on DevEUI.
+- Export: `POST {URL}/rest/v1/rpc/begin_temp_export` with `p_from`, `p_to`,
+  `p_device_eui`; it creates an audit row and returns
+  `{ export_id, generated_at, actor, from_time, to_time, device_filter, rows }`
+  (max 50 000 rows). Each row carries `channel_label` so the two probes stay
+  distinguishable. The PWA builds the CSV (metadata header + per-reading
+  rows), computes SHA-256, downloads it, and calls
+  `POST {URL}/rest/v1/rpc/finalize_temp_export` with `p_export_id`, `p_sha256`,
+  `p_row_count`.
+- Write path: network server → `supabase/functions/ingest-temp` webhook with
+  header `x-ingest-secret`. The function decodes the raw base64 frame and
+  inserts with `Prefer: resolution=ignore-duplicates`. Unregistered DevEUIs
+  are rejected with a 404 and an audit entry. Duplicate `(device_eui, channel,
+  f_cnt)` frames are ignored by the unique index.
+- Reading fields: `time` (device timestamp when sane, otherwise receipt time),
+  `device_time`, `received_at`, `device_eui`, `channel`, `temperature_c`,
+  `humidity_pct`, `battery_v`, `f_port`, `f_cnt`, `source`
+  (`live` | `datalog_backfill`), `quality_flags`. Flags: `LOW_BATTERY`,
+  `CLOCK_DRIFT`, `POLL_REPLY`, `RESISTANCE_MODE`, `PROBE_DISCONNECTED`.
+  Probe-disconnected sentinel values are stored as `NULL` + flag, never as a
+  temperature.
+- Interpretive links: the HACCP Operational items `op_cooler`,
+  `op_temperature_monitoring` and `op_post_processing_temp`, and Pre-Op item
+  `preop_thermometer_calibration`, are the checklist side of the same records.

@@ -100,6 +100,28 @@ are treated as `0`, `false`, or `'bulk'` per `CONTRACT.md`.
   submission identified by the request's `submission_id`, so it works for
   whichever farm's cut sheet was opened.
 
+## 6. Temperature tab
+
+The **Temperature** tab reads `temp_readings` through the same manager token and
+`apiFetch` helper as the other views. If the temperature tables have not been
+migrated yet, the tab simply shows an empty state — no error toasts on sign-in. It renders a dependency-free SVG line
+chart (gaps are left as gaps, threshold bands come from the registered probe),
+a readings table, and a range filter. All three are usable while offline: the
+service worker caches the shell, and Supabase requests stay network-only.
+
+Use **Register a Dragino probe** to add a device by DevEUI before any hardware
+has been purchased. Give each channel its own **label** (e.g. "Cooler air" and "Product internal")
+and its own lower/upper limits — two probes on one LTC2 then have distinct
+names, distinct shaded bands, and separate excursion counts. Labels are also
+written into the CSV export. Readings arrive
+only from the `ingest-temp` Edge Function;
+the browser has no write access to those tables. **Export CSV** calls the
+`begin_temp_export` RPC, computes a SHA-256 in the browser, downloads the file
+and records the export in `temp_export_audit`.
+
+See `supabase/functions/ingest-temp/README.md` for the webhook configuration
+and a test payload.
+
 ## Assumptions
 
 - `cutsheet_submissions` has a JSONB `answers` column plus an id (`id` or

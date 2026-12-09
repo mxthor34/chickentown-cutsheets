@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#123d2b">
-  <meta name="description" content="Staff dashboard for reviewing Chickentown cut sheets and pending client edits.">
+  <meta name="description" content="Staff dashboard for cut sheets, HACCP logs and temperature monitoring.">
   <title>Chickentown Cutsheets — Staff</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./styles.css">
@@ -60,6 +60,7 @@
       <button type="button" class="tab active" id="tab-list" data-view="list" aria-current="page">Submissions</button>
       <button type="button" class="tab" id="tab-edits" data-view="edits">Pending edits <span id="edit-badge" class="badge hidden">0</span></button>
       <button type="button" class="tab" id="tab-haccp" data-view="haccp">HACCP</button>
+      <button type="button" class="tab" id="tab-temp" data-view="temp">Temperature</button>
       <button type="button" class="tab hidden" id="tab-detail" data-view="detail">Cut sheet detail</button>
     </nav>
 
@@ -195,6 +196,83 @@
           </table>
         </div>
       </section>
+
+      <!-- TEMPERATURE VIEW -->
+      <section id="view-temp" class="view hidden" aria-labelledby="temp-heading">
+        <div class="view-heading">
+          <div>
+            <h2 id="temp-heading">Temperature logs</h2>
+            <p class="muted">Dragino PT100 probe readings. Live transmissions and recovered datalog records are both shown.</p>
+          </div>
+          <button type="button" id="refresh-temp" class="btn btn-secondary">Refresh</button>
+        </div>
+
+        <div class="filters" role="group" aria-label="Temperature filters">
+          <div class="field">
+            <label for="temp-from">From</label>
+            <input id="temp-from" type="datetime-local">
+          </div>
+          <div class="field">
+            <label for="temp-to">To</label>
+            <input id="temp-to" type="datetime-local">
+          </div>
+          <div class="field">
+            <label for="temp-device">Probe / location</label>
+            <select id="temp-device"><option value="">All probes</option></select>
+          </div>
+          <div class="field">
+            <label for="temp-channel">Channel</label>
+            <select id="temp-channel">
+              <option value="">All channels</option>
+              <option value="1">Channel 1</option>
+              <option value="2">Channel 2</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="temp-error" class="notice notice-error hidden" role="alert"></div>
+        <div id="temp-chart" class="temp-chart" role="img" aria-label="Temperature over time line chart"></div>
+        <p id="temp-empty" class="empty hidden">No readings in this range yet. Register a probe below, then allow one uplink interval after the device joins the network.</p>
+        <div id="temp-summary" class="temp-summary"></div>
+
+        <h3>Readings</h3>
+        <div class="table-wrap">
+          <table class="data-table compact">
+            <thead>
+              <tr><th>Time</th><th>Probe / location</th><th>Ch</th><th>Temperature</th><th>Battery</th><th>Source</th><th>Flags</th></tr>
+            </thead>
+            <tbody id="temp-history"></tbody>
+          </table>
+        </div>
+
+        <div class="temp-actions">
+          <button type="button" id="temp-export" class="btn btn-primary">Export CSV</button>
+          <span class="muted">Exports are recorded in the audit log with a file hash.</span>
+        </div>
+
+        <details class="temp-register">
+          <summary>Register a Dragino probe (can be done before the device arrives)</summary>
+          <p class="muted">Enter the DevEUI printed on the device label. No reading will appear until the device is powered on, joined to the LoRaWAN network, and the ingest webhook is connected.</p>
+          <form id="temp-device-form" class="temp-device-form">
+            <div class="field"><label for="td-eui">DevEUI (16 hex characters)</label><input id="td-eui" required pattern="[0-9A-Fa-f]{16}" placeholder="a84041e781830ccc"></div>
+            <div class="field"><label for="td-label">Label</label><input id="td-label" required maxlength="80" placeholder="Cooler 2 — PT100"></div>
+            <div class="field"><label for="td-location">Location</label><input id="td-location" maxlength="120" placeholder="Cold room 2 / rack A"></div>
+            <div class="field"><label for="td-decoder">Decoder</label><select id="td-decoder"><option value="ltc2">LTC2 (PT100 transmitter)</option><option value="lht65n">LHT65N / LHT65S</option></select></div>
+            <div class="field"><label for="td-probe">Probe type</label><input id="td-probe" maxlength="60" value="PT100 food-grade (FSA)"></div>
+            <div class="field"><label for="td-label-1">Channel 1 label</label><input id="td-label-1" maxlength="80" value="Cooler air"></div>
+            <div class="field"><label for="td-label-2">Channel 2 label</label><input id="td-label-2" maxlength="80" value="Product internal"></div>
+            <div class="field"><label for="td-cal-ref">Calibration reference</label><input id="td-cal-ref" maxlength="120" placeholder="Certificate / meter ID"></div>
+            <div class="field"><label for="td-cal-due">Calibration due</label><input id="td-cal-due" type="date"></div>
+            <div class="field"><label for="td-min-1">Channel 1 lower limit (&deg;C)</label><input id="td-min-1" type="number" step="0.01" placeholder="e.g. 0"></div>
+            <div class="field"><label for="td-max-1">Channel 1 upper limit (&deg;C)</label><input id="td-max-1" type="number" step="0.01" placeholder="e.g. 5"></div>
+            <div class="field"><label for="td-min-2">Channel 2 lower limit (&deg;C)</label><input id="td-min-2" type="number" step="0.01" placeholder="e.g. 0"></div>
+            <div class="field"><label for="td-max-2">Channel 2 upper limit (&deg;C)</label><input id="td-max-2" type="number" step="0.01" placeholder="e.g. 5"></div>
+            <button type="submit" class="btn btn-primary" id="td-submit">Save probe</button>
+          </form>
+          <p id="temp-device-error" class="notice notice-error hidden" role="alert"></p>
+          <p id="temp-device-ok" class="notice notice-ok hidden" role="status"></p>
+        </details>
+      </section>
     </main>
   </section>
 
@@ -207,6 +285,6 @@
   -->
   <script src="./config.example.js"></script>
   <script src="./config.js"></script>
-  <script src="./app.js?v=38"></script>
+  <script src="./app.js?v=42"></script>
 </body>
 </html>
