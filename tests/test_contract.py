@@ -308,8 +308,8 @@ class TemperaturePageTests(unittest.TestCase):
         self.assertIn(".temp-register", self.css)
 
     def test_new_shell_version_is_cached(self):
-        self.assertIn("v42", self.sw)
-        self.assertIn("app.js?v=42", self.index)
+        self.assertIn("v43", self.sw)
+        self.assertIn("app.js?v=43", self.index)
         self.assertIn("res.status === 404", self.app)
 
     def test_migration_has_tables_rpcs_and_audit(self):
@@ -351,6 +351,76 @@ class TemperaturePageTests(unittest.TestCase):
         self.assertIn("ingest-temp", self.setup)
         self.assertIn("Temperature tab", read("staff/README.md"))
         self.assertIn("temperature", read("README.md").lower())
+
+
+class ChecklistTests(unittest.TestCase):
+    def setUp(self):
+        self.index = read("staff/index.html")
+        self.app = read("staff/app.js")
+        self.css = read("staff/styles.css")
+        self.sw = read("staff/sw.js")
+        self.contract = read("CONTRACT.md")
+        self.setup = read("SETUP.md")
+        self.migration = read(
+            "supabase/migrations/20261212000000_create_cutsheet_progress.sql")
+        framework = os.path.dirname(ROOT) + "/Downloads/dashboard/repo/"
+        self.backup = open(framework + "backup/backup_supabase.py",
+                           encoding="utf-8").read()
+        self.exporter = open(framework + "scripts/export_cutsheet_checklists.py",
+                             encoding="utf-8").read()
+        self.health = open(framework + "scripts/health_check.sh",
+                           encoding="utf-8").read()
+
+    def test_detail_rail_and_list_progress_are_wired(self):
+        for token in ("class: 'detail-layout'", "buildProgressRail",
+                      "progressStats", "PROGRESS_ITEMS", "data-progress-key",
+                      "data-progress-initials", "progress-bar", "markDirty",
+                      "save_cutsheet_progress", "finalize_cutsheet_progress",
+                      "reopen_cutsheet_progress"):
+            self.assertIn(token, self.app)
+        for token in ("<th>Progress</th>", "<th>Progress updated</th>"):
+            self.assertIn(token, self.index)
+        for token in (".detail-layout", ".progress-rail", ".progress-bar",
+                      ".list-progress"):
+            self.assertIn(token, self.css)
+
+    def test_six_sections_and_three_states(self):
+        for key in ("whole_birds", "half_birds", "spatch_birds",
+                    "full_cut_birds", "deboning_services", "ground_product"):
+            self.assertIn("['" + key + "'", self.app)
+            self.assertIn(key, self.migration)
+            self.assertIn(key, self.contract)
+        for token in ("'WIP'", "'DONE'", "'Not started'", "wip * 0.5"):
+            self.assertIn(token, self.app)
+
+    def test_migration_has_rpcs_audit_and_rls(self):
+        for obj in ("cutsheet_progress", "cutsheet_progress_audit",
+                    "save_cutsheet_progress", "finalize_cutsheet_progress",
+                    "reopen_cutsheet_progress", "log_cutsheet_progress_change",
+                    "cutsheet_progress_audit_trigger"):
+            self.assertIn(obj, self.migration)
+        for token in ("enable row level security", "revoke all",
+                      "security definer", "Not authorized",
+                      "submitted_at is not null", "set search_path = ''",
+                      "exactly six sections"):
+            self.assertIn(token, self.migration)
+        self.assertIn("20261212000000_create_cutsheet_progress.sql", self.setup)
+
+    def test_encrypted_export_is_wired(self):
+        self.assertIn('"cutsheet_progress"', self.backup)
+        self.assertIn('"cutsheet_progress_audit"', self.backup)
+        for token in ("CPS Production Checklists", "ismount", "commonpath",
+                      "cutsheet_progress", "atomic_write"):
+            self.assertIn(token, self.exporter)
+        self.assertIn("cutsheet_progress", self.health)
+        self.assertIn("CPS Production Checklists", self.health)
+
+    def test_docs_and_shell_version(self):
+        self.assertIn("## Per-cut-sheet production checklist", self.contract)
+        self.assertIn("## 7. Production checklist", read("staff/README.md"))
+        self.assertIn("v43", self.sw)
+        self.assertIn("app.js?v=43", self.index)
+        self.assertIn("styles.css?v=43", self.index)
 
 
 if __name__ == "__main__":

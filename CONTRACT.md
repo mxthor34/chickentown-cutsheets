@@ -246,3 +246,32 @@ state, and probes can be registered before devices are purchased.
 - Interpretive links: the HACCP Operational items `op_cooler`,
   `op_temperature_monitoring` and `op_post_processing_temp`, and Pre-Op item
   `preop_thermometer_calibration`, are the checklist side of the same records.
+
+## Per-cut-sheet production checklist
+
+A running checklist shown as a right-side rail on each cut sheet's detail view
+and summarized as a progress bar on the submissions list.
+
+- One row per cut sheet: `cutsheet_progress`, keyed by `submission_id`.
+- `answers` is JSONB with exactly six keys: `whole_birds`, `half_birds`,
+  `spatch_birds`, `full_cut_birds`, `deboning_services`, `ground_product`. Each
+  value is `''` (not started), `'WIP'`, or `'DONE'`. There is no separate
+  checkbox — the dropdown is the single source of truth. The progress bar
+  counts `DONE` as complete and `WIP` as half complete.
+- Sign-off fields: `initials`, `updated_by` and `updated_at` are stamped by the
+  server on every save; `status` is `open` or `submitted`, with `submitted_at`
+  set at week-end finalization. `cutsheet_progress_audit` is append-only and
+  records `saved`, `finalized` and `reopened` events.
+- Write path: `POST {URL}/rest/v1/rpc/save_cutsheet_progress` with
+  `{"p_submission_id": "<uuid>", "p_answers": {...}, "p_initials": "AB"}`.
+  Any signed-in plant account may save. Week-end sign-off is
+  `POST {URL}/rest/v1/rpc/finalize_cutsheet_progress` with
+  `{"p_submission_id": "<uuid>", "p_initials": "AB"}` — manager only. A manager
+  may `POST {URL}/rest/v1/rpc/reopen_cutsheet_progress` with
+  `{"p_submission_id": "<uuid>"}` to permit corrections.
+- Reads: `GET {URL}/rest/v1/cutsheet_progress?select=*` with the staff/manager
+  bearer token. Anon has no access at all; the browser has no INSERT,
+  UPDATE or DELETE grant on either table.
+- Export: rows are included in the daily encrypted Supabase backup, and a
+  weekly HTML log is written to
+  `/media/veracrypt1/CPS Production Checklists/YYYY-Www/checklist-YYYY-Www.html`.

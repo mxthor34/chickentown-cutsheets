@@ -122,6 +122,27 @@ and records the export in `temp_export_audit`.
 See `supabase/functions/ingest-temp/README.md` for the webhook configuration
 and a test payload.
 
+## 7. Production checklist
+
+Every cut sheet has its own running checklist in a sticky panel to the right of
+the detail view. It has one dropdown per cut-sheet section (whole birds, half
+birds, spatch birds, full cut birds, deboning services, ground product): blank
+means not started, `WIP` means in progress, `DONE` means complete. Enter your
+initials and click **Save progress** at any point during the week — every save
+is timestamped and audited. The submissions list shows each farm's progress bar
+and the initials/time of the last update.
+
+The manager clicks **Finalize week** at the end of the week to lock the log;
+**Reopen week** unlocks it for corrections. Both actions are manager-only on
+the server. Signed-in staff accounts can read and save progress, but cannot
+finalize.
+
+The browser never writes directly to the encrypted volume. Completed rows are
+included in the daily Supabase backup, and a weekly HTML log is rendered to
+`/media/veracrypt1/CPS Production Checklists/YYYY-Www/` by
+`scripts/export_cutsheet_checklists.py` in the dashboard repo. See
+`CONTRACT.md` for the RPC payloads and field names.
+
 ## Assumptions
 
 - `cutsheet_submissions` has a JSONB `answers` column plus an id (`id` or

@@ -51,6 +51,7 @@ Both apps are served from the same GitHub Pages site:
 - [x] Dedicated Supabase project (separate from RBF)
 - [x] Pilot: submit, staff view, multi-farm toggle, and edit approval verified
 - [x] Temperature tab scaffold, schema/RPCs and ingest webhook (probes can be registered before purchase)
+- [x] Per-cut-sheet production checklist (right rail, list progress, encrypted weekly export)
 - [ ] Dragino hardware purchased, webhook connected, and end-to-end uplink verified
 
 See `CONTRACT.md` for exact field names and REST endpoints, and `SETUP.md`

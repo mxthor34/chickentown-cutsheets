@@ -21,18 +21,25 @@ In the Supabase SQL editor, run these in order (all are idempotent):
    (idempotent; adds per-channel labels and limits. Only strictly needed if
    step 3 was already applied before those fields were added, but safe to run
    in all cases)
+5. `supabase/migrations/20261212000000_create_cutsheet_progress.sql`
+   (running per-cut-sheet checklist; idempotent)
 
 Verify these exist: `cutsheet_submissions`, `cutsheet_edit_requests`,
 `cutsheet_audit`, functions `approve_cutsheet_edit`, `reject_cutsheet_edit`,
 `haccp_logs`, `haccp_log_audit`, `submit_haccp_log`, `temp_devices`,
 `temp_readings`, `temp_ingest_audit`, `temp_export_audit`, `register_temp_device`,
-`begin_temp_export` and `finalize_temp_export`.
+`begin_temp_export`, `finalize_temp_export`, `cutsheet_progress`,
+`cutsheet_progress_audit`, `save_cutsheet_progress`,
+`finalize_cutsheet_progress` and `reopen_cutsheet_progress`.
 
 ## 3. Create the manager login
 
 In Supabase → Authentication → Users → Add user, create one user with an email
 and a password. That password is the login code the plant manager enters on the
-staff dashboard. No other accounts are needed.
+staff dashboard. You may also create ordinary Supabase Auth accounts for plant
+staff who need to update the production checklist; they can read cut sheets and
+save checklist progress, but only the manager account can approve edits or
+finalize/reopen a week.
 
 Staff access is enforced by RLS: anonymous visitors can only submit cut sheets
 and edit requests; only the authenticated manager account can read cut sheets

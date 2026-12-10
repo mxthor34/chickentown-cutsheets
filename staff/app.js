@@ -33,10 +33,26 @@
     selectedFarm: '',     // '' means "All farms"
     current: null,        // submission currently open in detail view
     haccpLogs: [],        // HACCP sanitation logs, newest first
+    progress: [],         // one running checklist row per cut sheet
+    progressBySubmission: new Map(), // submission id -> progress row (per refresh)
+    progressDrafts: {},   // unsaved edits, keyed by submission id
+    progressUnavailable: false, // true if the progress table has not been migrated yet
     tempReadings: [],     // temperature readings in the selected range
     tempDevices: [],      // registered Dragino probes
     view: 'list'          // list | detail | edits | haccp | temp
   };
+
+  // The six sections of a cut sheet that staff track during the production week.
+  // Blank = not started, WIP = in progress, DONE = complete. There is no checkbox:
+  // the dropdown is the single source of truth for each section's status.
+  var PROGRESS_ITEMS = [
+    ['whole_birds', 'Whole birds'],
+    ['half_birds', 'Half birds'],
+    ['spatch_birds', 'Spatch birds'],
+    ['full_cut_birds', 'Full cut birds'],
+    ['deboning_services', 'Deboning services'],
+    ['ground_product', 'Ground product']
+  ];
 
   var els = {};
   var toastTimer = null;
@@ -683,26 +699,57 @@
       });
   }
 
+  function fetchProgress() {
+    // A missing table (migration not applied yet) is an expected empty state,
+    // not a failed refresh: the rail explains it instead of raising a toast.
+    return apiFetch(SUPABASE_URL + '/rest/v1/cutsheet_progress?select=*')
+      .then(function (res) {
+        if (res.status === 400 || res.status === 404) {
+          state.progress = [];
+          state.progressBySubmission = new Map();
+          state.progressUnavailable = true;
+          return null;
+        }
+        return readJson(res).then(function (rows) {
+          if (!Array.isArray(rows)) throw new Error('Unexpected checklist response.');
+          state.progress = rows;
+          state.progressBySubmission = new Map(rows.map(function (row) {
+            return [String(row.submission_id), row];
+          }));
+          state.progressUnavailable = false;
+        });
+      })
+      .catch(function () {
+        state.progress = [];
+        state.progressBySubmission = new Map();
+        state.progressUnavailable = true;
+        return null;
+      });
+  }
+
   function refreshAll() {
     var jobs = [
       { run: fetchSubmissions, what: 'submissions', errorEl: els.listError },
       { run: fetchEditRequests, what: 'pending edits', errorEl: els.editsError },
       { run: fetchHaccpLogs, what: 'HACCP logs', errorEl: els.haccpError },
       { run: fetchTempDevices, what: 'temperature probes', errorEl: els.tempError },
-      { run: fetchTempReadings, what: 'temperature readings', errorEl: els.tempError }
+      { run: fetchTempReadings, what: 'temperature readings', errorEl: els.tempError },
+      { run: fetchProgress, what: 'production checklists', errorEl: null }
     ];
     return Promise.allSettled(jobs.map(function (job) { return job.run(); })).then(function (results) {
       results.forEach(function (result, index) {
         var job = jobs[index];
         if (result.status === 'rejected') {
           var message = 'Could not load ' + job.what + ': ' + result.reason.message;
-          showInline(job.errorEl, message);
+          if (job.errorEl) showInline(job.errorEl, message);
           toast(message, 'error');
-        } else if (job.errorEl !== els.tempError) {
-          hideInline(job.errorEl);
-        } else if (results[3].status === 'fulfilled' && results[4].status === 'fulfilled') {
+        } else if (job.errorEl === els.tempError) {
           // Both temperature reads must succeed before clearing a shared error.
-          hideInline(els.tempError);
+          if (results[3].status === 'fulfilled' && results[4].status === 'fulfilled') {
+            hideInline(els.tempError);
+          }
+        } else if (job.errorEl) {
+          hideInline(job.errorEl);
         }
       });
       if (results[0].status === 'fulfilled') renderFarmPicker();
@@ -1080,6 +1127,190 @@
     els.haccpInfrequentForms.replaceChildren.apply(
       els.haccpInfrequentForms, cards.slice(HACCP_TYPES.length));
     renderHaccpHistory();
+  }
+
+  // ------------------------------------------------- per-cutsheet progress rail
+  function progressStats(id) {
+    var row = state.progressBySubmission.get(String(id)) || null;
+    var answers = (row && row.answers) || {};
+    var done = 0, wip = 0;
+    PROGRESS_ITEMS.forEach(function (pair) {
+      var value = str(answers[pair[0]]);
+      if (value === 'DONE') done++;
+      else if (value === 'WIP') wip++;
+    });
+    // A WIP section counts as half complete so the bar moves during the week.
+    var pct = Math.round((done + wip * 0.5) / PROGRESS_ITEMS.length * 100);
+    return {
+      row: row, done: done, wip: wip, pct: pct,
+      submitted: !!(row && row.status === 'submitted')
+    };
+  }
+
+  function progressBar(pct, submitted) {
+    var fill = el('span', { class: 'progress-bar-fill' + (submitted ? ' finalized' : '') });
+    fill.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    return el('div', {
+      class: 'progress-bar', role: 'progressbar', 'aria-label': 'Checklist progress',
+      'aria-valuenow': String(pct), 'aria-valuemin': '0', 'aria-valuemax': '100'
+    }, fill);
+  }
+
+  function formatProgressStamp(value) {
+    var text = str(value);
+    if (!text) return '—';
+    var date = new Date(text);
+    if (isNaN(date.getTime())) return text;
+    return isoDate(date).slice(5) + ' ' +
+      String(date.getHours()).padStart(2, '0') + ':' +
+      String(date.getMinutes()).padStart(2, '0');
+  }
+
+  function collectProgress(root) {
+    var answers = {};
+    Array.prototype.forEach.call(root.querySelectorAll('[data-progress-key]'), function (select) {
+      answers[select.getAttribute('data-progress-key')] = select.value;
+    });
+    return answers;
+  }
+
+  function progressDraftFor(id, row) {
+    var draft = state.progressDrafts[String(id)];
+    var saved = (row && row.answers) || {};
+    var answers = {};
+    PROGRESS_ITEMS.forEach(function (pair) {
+      var key = pair[0];
+      answers[key] = draft && hasOwn(draft.answers, key) ? str(draft.answers[key]) : str(saved[key]);
+    });
+    return {
+      answers: answers,
+      initials: draft ? draft.initials : str(row && row.initials),
+      dirty: !!draft
+    };
+  }
+
+  function buildProgressRail(s) {
+    var stats = progressStats(s.id);
+    var locked = stats.submitted || state.progressUnavailable;
+    var draft = progressDraftFor(s.id, stats.row);
+    var rail = card('Production checklist', 'One dropdown per cut-sheet section');
+    rail.classList.add('progress-rail');
+    var summary = el('p', { class: 'progress-summary' });
+
+    function refreshSummary() {
+      var done = 0, wip = 0;
+      Array.prototype.forEach.call(rail.querySelectorAll('[data-progress-key]'), function (select) {
+        if (select.value === 'DONE') done++;
+        else if (select.value === 'WIP') wip++;
+      });
+      var pct = Math.round((done + wip * 0.5) / PROGRESS_ITEMS.length * 100);
+      summary.textContent = done + ' of ' + PROGRESS_ITEMS.length + ' done · ' + wip +
+        ' in progress · ' + pct + '%' + (draft.dirty ? ' · unsaved changes' : '');
+      var bar = rail.querySelector('.progress-bar');
+      var fill = rail.querySelector('.progress-bar-fill');
+      if (bar && fill) {
+        bar.setAttribute('aria-valuenow', String(pct));
+        fill.style.width = pct + '%';
+      }
+    }
+
+    function markDirty() {
+      state.progressDrafts[String(s.id)] = {
+        answers: collectProgress(rail), initials: initials.value
+      };
+      draft.dirty = true;
+      refreshSummary();
+    }
+
+    var body = el('div', { class: 'progress-body' });
+    PROGRESS_ITEMS.forEach(function (pair) {
+      var select = el('select', {
+        'data-progress-key': pair[0],
+        'aria-label': pair[1] + ' status',
+        disabled: locked,
+        onchange: markDirty
+      }, [
+        el('option', { value: '', text: 'Not started' }),
+        el('option', { value: 'WIP', text: 'WIP' }),
+        el('option', { value: 'DONE', text: 'DONE' })
+      ]);
+      select.value = draft.answers[pair[0]];
+      body.append(el('div', { class: 'progress-row' },
+        el('label', { text: pair[1] }), select));
+    });
+
+    var initials = el('input', {
+      type: 'text', maxlength: '20', placeholder: 'Your initials',
+      'data-progress-initials': '', disabled: locked, oninput: markDirty
+    });
+    initials.value = draft.initials;
+
+    var meta = el('p', { class: 'muted progress-meta' });
+    function refreshMeta() {
+      var row = state.progressBySubmission.get(String(s.id));
+      meta.textContent = row
+        ? 'Last updated by ' + str(row.initials) + ' · ' + formatProgressStamp(row.updated_at) +
+          ' · ' + str(row.updated_by || 'staff') +
+          (row.status === 'submitted' ? ' · Finalized ' + formatProgressStamp(row.submitted_at) : '')
+        : 'No progress saved yet for this cut sheet.';
+    }
+
+    function finish(rpc, body, message) {
+      apiFetch(SUPABASE_URL + '/rest/v1/rpc/' + rpc, {
+        method: 'POST', body: JSON.stringify(body)
+      }).then(function (res) { return readJson(res); }).then(function () {
+        delete state.progressDrafts[String(s.id)];
+        toast(message, 'success');
+        return refreshAll();
+      }).catch(function (err) {
+        toast(err.message || 'Could not update checklist.', 'error');
+      });
+    }
+
+    var saveBtn = el('button', {
+      type: 'button', class: 'btn btn-primary btn-small', text: 'Save progress',
+      disabled: locked,
+      onclick: function () {
+        var who = initials.value.trim();
+        if (!who) { toast('Enter your initials to save progress.', 'error'); return; }
+        finish('save_cutsheet_progress', {
+          p_submission_id: s.id,
+          p_answers: collectProgress(rail),
+          p_initials: who
+        }, 'Checklist saved.');
+      }
+    });
+
+    var finalizeBtn = el('button', {
+      type: 'button', class: 'btn btn-secondary btn-small',
+      text: stats.submitted ? 'Reopen week' : 'Finalize week',
+      disabled: state.progressUnavailable,
+      onclick: function () {
+        var who = initials.value.trim();
+        if (!who) { toast('Enter your initials to sign the log.', 'error'); return; }
+        var reopen = stats.submitted;
+        if (!window.confirm(reopen
+          ? 'Reopen this checklist for further edits?'
+          : 'Finalize this checklist for the week? It will be locked until reopened.')) return;
+        finish(reopen ? 'reopen_cutsheet_progress' : 'finalize_cutsheet_progress',
+          reopen ? { p_submission_id: s.id }
+                 : { p_submission_id: s.id, p_initials: who },
+          reopen ? 'Checklist reopened.' : 'Week finalized.');
+      }
+    });
+
+    rail.append(summary, progressBar(stats.pct, stats.submitted), body,
+      el('label', { class: 'progress-field' }, el('span', { text: 'Initials' }), initials),
+      meta);
+    if (state.progressUnavailable) {
+      rail.append(el('p', { class: 'notice notice-warn' },
+        'Checklist storage is not available yet. Apply the Supabase migration to enable saving.'));
+    }
+    rail.append(el('div', { class: 'progress-actions' }, saveBtn, finalizeBtn));
+
+    refreshSummary();
+    refreshMeta();
+    return rail;
   }
 
   // -------------------------------------------------------- temperature page
@@ -1687,6 +1918,25 @@
         el('td', {}, pending
           ? el('span', { class: 'pill pending', text: 'Yes (' + pending + ')' })
           : el('span', { class: 'pill', text: 'No' })),
+        el('td', { class: 'list-progress' }, (function () {
+          var p = progressStats(s.id);
+          return [
+            progressBar(p.pct, p.submitted),
+            el('span', {
+              class: 'progress-caption',
+              text: p.done + '/' + PROGRESS_ITEMS.length + ' done · ' + p.pct + '%' +
+                (p.submitted ? ' · Finalized' : '')
+            })
+          ];
+        })()),
+        el('td', {}, (function () {
+          var row = state.progressBySubmission.get(String(s.id));
+          return el('span', {
+            class: 'progress-updated',
+            text: row ? str(row.initials) + ' · ' + formatProgressStamp(row.updated_at) : '—',
+            title: row ? str(row.updated_at) : ''
+          });
+        })()),
         el('td', {}, el('button', {
           type: 'button', class: 'btn btn-secondary btn-small', text: 'Open',
           onclick: function () { openDetail(s.id); }
@@ -1753,7 +2003,11 @@
       content.unshift(review);
     }
 
-    els.detailBody.replaceChildren.apply(els.detailBody, content);
+    var layout = el('div', { class: 'detail-layout' },
+      el('div', { class: 'detail-main' }, content),
+      buildProgressRail(s)
+    );
+    els.detailBody.replaceChildren(layout);
     els.detailHeading.textContent = s.farm + ' — ' + (s.date || 'No date') + ' (' + speciesLabel(s.species) + ')';
   }
 

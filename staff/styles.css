@@ -272,6 +272,41 @@ textarea { font: inherit; }
 .haccp-form .field-grid { margin-top: 1rem; }
 .haccp-form .form-actions { margin-top: 1rem; }
 
+/* ---------- Per-cutsheet production checklist ---------- */
+.detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 1rem;
+  align-items: start;
+}
+.progress-rail { position: sticky; top: 1rem; }
+.progress-summary { font-weight: 700; color: var(--green-800); margin: 0 0 .45rem; }
+.progress-bar {
+  width: 100%; height: 10px; border-radius: 999px; overflow: hidden;
+  background: var(--green-100); border: 1px solid var(--line);
+}
+.progress-bar-fill {
+  display: block; height: 100%; background: var(--green-700);
+  transition: width .2s ease;
+}
+.progress-bar-fill.finalized { background: var(--ok); }
+.progress-body { margin: .8rem 0; }
+.progress-row {
+  display: flex; gap: .6rem; align-items: center; justify-content: space-between;
+  padding: .4rem 0; border-bottom: 1px solid var(--line);
+}
+.progress-row:last-child { border-bottom: 0; }
+.progress-row label { font-size: .88rem; }
+.progress-row select { width: 110px; padding: .3rem .4rem; }
+.progress-field { display: flex; gap: .6rem; align-items: center; margin: .4rem 0; }
+.progress-field span { font-size: .85rem; color: var(--muted); }
+.progress-field input { flex: 1; max-width: 120px; }
+.progress-meta { font-size: .82rem; margin: .4rem 0 .8rem; }
+.progress-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.list-progress { min-width: 150px; }
+.list-progress .progress-bar { height: 8px; margin-bottom: .3rem; }
+.progress-caption, .progress-updated { font-size: .82rem; color: var(--muted); }
+
 /* ---------- Temperature ---------- */
 .temp-chart {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
@@ -307,6 +342,11 @@ textarea { font: inherit; }
 .temp-device-form .btn { align-self: end; }
 
 /* ---------- Responsive / print ---------- */
+@media (max-width: 1000px) {
+  .detail-layout { grid-template-columns: 1fr; }
+  .progress-rail { position: static; }
+}
+
 @media (max-width: 700px) {
   .app-header { align-items: flex-start; }
   .header-actions { width: 100%; justify-content: space-between; }
@@ -318,7 +358,8 @@ textarea { font: inherit; }
 @media print {
   body { background: #fff; }
   .app-header, .tabs, .farm-bar, .filters, .view-heading, .btn, .toast,
-  .temp-actions, .temp-register { display: none !important; }
+  .temp-actions, .temp-register, .progress-actions { display: none !important; }
+  .progress-rail { position: static; }
   .app-main { padding: 0; max-width: none; }
   .card { box-shadow: none; break-inside: avoid; page-break-inside: avoid; }
   .table-wrap { overflow: visible; border: 0; }
