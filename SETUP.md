@@ -27,6 +27,8 @@ In the Supabase SQL editor, run these in order (all are idempotent):
    (adds Organs and Bone parts; replaces the save RPC; idempotent)
 7. `supabase/migrations/20261212020000_fix_checklist_function_lookup.sql`
    (schema-qualifies the helper lookup in the save RPC; idempotent)
+8. `supabase/migrations/20261212030000_add_quarter_cut_checklist.sql`
+   (adds Quarter cut birds; replaces the save RPC; idempotent)
 
 Verify these exist: `cutsheet_submissions`, `cutsheet_edit_requests`,
 `cutsheet_audit`, functions `approve_cutsheet_edit`, `reject_cutsheet_edit`,

@@ -308,8 +308,8 @@ class TemperaturePageTests(unittest.TestCase):
         self.assertIn(".temp-register", self.css)
 
     def test_new_shell_version_is_cached(self):
-        self.assertIn("v44", self.sw)
-        self.assertIn("app.js?v=44", self.index)
+        self.assertIn("v45", self.sw)
+        self.assertIn("app.js?v=45", self.index)
         self.assertIn("res.status === 404", self.app)
 
     def test_migration_has_tables_rpcs_and_audit(self):
@@ -367,6 +367,8 @@ class ChecklistTests(unittest.TestCase):
             "supabase/migrations/20261212010000_add_checklist_sections.sql")
         self.fix_migration = read(
             "supabase/migrations/20261212020000_fix_checklist_function_lookup.sql")
+        self.quarter_migration = read(
+            "supabase/migrations/20261212030000_add_quarter_cut_checklist.sql")
         framework = os.path.dirname(ROOT) + "/Downloads/dashboard/repo/"
         self.backup = open(framework + "backup/backup_supabase.py",
                            encoding="utf-8").read()
@@ -388,20 +390,33 @@ class ChecklistTests(unittest.TestCase):
                       ".list-progress"):
             self.assertIn(token, self.css)
 
-    def test_eight_sections_and_three_states(self):
+    def test_nine_sections_and_three_states(self):
         for key in ("whole_birds", "half_birds", "spatch_birds",
-                    "full_cut_birds", "deboning_services", "ground_product",
-                    "organs", "bone_parts"):
+                    "quarter_cut_birds", "full_cut_birds", "deboning_services",
+                    "ground_product", "organs", "bone_parts"):
             self.assertIn("['" + key + "'", self.app)
-            self.assertIn(key, self.new_migration)
+            self.assertIn(key, self.quarter_migration)
             self.assertIn(key, self.contract)
             self.assertIn('("' + key + '"', self.exporter)
         for key in ("whole_birds", "half_birds", "spatch_birds",
                     "full_cut_birds", "deboning_services", "ground_product"):
             self.assertIn(key, self.migration)
-        self.assertIn("exactly eight keys", self.contract)
+        self.assertIn("exactly nine keys", self.contract)
         for token in ("'WIP'", "'DONE'", "'Not started'", "wip * 0.5"):
             self.assertIn(token, self.app)
+
+    def test_zero_bird_sections_are_voided(self):
+        for token in ("PROGRESS_COUNT_KEYS", "isVoidedSection",
+                      "data-progress-void", "VOID · 0 birds", "stats.active",
+                      "b_cut_quarter", "t_whole_turkeys"):
+            self.assertIn(token, self.app)
+        self.assertIn(".progress-row.voided", self.css)
+        self.assertIn(".void-badge", self.css)
+        for token in ("COUNT_KEYS", "is_voided", "Voided (0 birds)",
+                      "b_cut_quarter"):
+            self.assertIn(token, self.exporter)
+        self.assertIn("voided automatically", self.contract)
+        self.assertIn("voided\nautomatically", read("staff/README.md"))
 
     def test_migration_has_rpcs_audit_and_rls(self):
         for obj in ("cutsheet_progress", "cutsheet_progress_audit",
@@ -419,9 +434,14 @@ class ChecklistTests(unittest.TestCase):
                       "grant execute on function public.save_cutsheet_progress"):
             self.assertIn(token, self.new_migration)
         self.assertIn("20261212010000_add_checklist_sections.sql", self.setup)
-        for migration in (self.migration, self.new_migration, self.fix_migration):
+        for migration in (self.migration, self.new_migration, self.fix_migration,
+                          self.quarter_migration):
             self.assertIn("public.jsonb_object_length(p_answers)", migration)
         self.assertIn("20261212020000_fix_checklist_function_lookup.sql", self.setup)
+        for token in ("exactly nine sections", "quarter_cut_birds",
+                      "grant execute on function public.save_cutsheet_progress"):
+            self.assertIn(token, self.quarter_migration)
+        self.assertIn("20261212030000_add_quarter_cut_checklist.sql", self.setup)
 
     def test_encrypted_export_is_wired(self):
         self.assertIn('"cutsheet_progress"', self.backup)
@@ -435,9 +455,9 @@ class ChecklistTests(unittest.TestCase):
     def test_docs_and_shell_version(self):
         self.assertIn("## Per-cut-sheet production checklist", self.contract)
         self.assertIn("## 7. Production checklist", read("staff/README.md"))
-        self.assertIn("v44", self.sw)
-        self.assertIn("app.js?v=44", self.index)
-        self.assertIn("styles.css?v=44", self.index)
+        self.assertIn("v45", self.sw)
+        self.assertIn("app.js?v=45", self.index)
+        self.assertIn("styles.css?v=45", self.index)
 
 
 if __name__ == "__main__":

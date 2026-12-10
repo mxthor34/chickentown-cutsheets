@@ -253,12 +253,18 @@ A running checklist shown as a right-side rail on each cut sheet's detail view
 and summarized as a progress bar on the submissions list.
 
 - One row per cut sheet: `cutsheet_progress`, keyed by `submission_id`.
-- `answers` is JSONB with exactly eight keys: `whole_birds`, `half_birds`,
-  `spatch_birds`, `full_cut_birds`, `deboning_services`, `ground_product`,
-  `organs`, `bone_parts`. Each
+- `answers` is JSONB with exactly nine keys: `whole_birds`, `half_birds`,
+  `spatch_birds`, `quarter_cut_birds`, `full_cut_birds`, `deboning_services`,
+  `ground_product`, `organs`, `bone_parts`. Each
   value is `''` (not started), `'WIP'`, or `'DONE'`. There is no separate
   checkbox — the dropdown is the single source of truth. The progress bar
   counts `DONE` as complete and `WIP` as half complete.
+- Voiding: a section backed by a bird count (`b_cut_whole`/`t_whole_turkeys`,
+  `b_cut_half`, `b_cut_spatch`, `b_cut_quarter`, `b_cut_full`/`t_full_cut`, and
+  the deboning-service counts) is voided automatically when all of those counts
+  are `0`. Voided rows are disabled, stored as blank, and excluded from the
+  progress denominator. Percentage-only sections (ground product, organs, bone
+  parts) are never voided.
 - Sign-off fields: `initials`, `updated_by` and `updated_at` are stamped by the
   server on every save; `status` is `open` or `submitted`, with `submitted_at`
   set at week-end finalization. `cutsheet_progress_audit` is append-only and

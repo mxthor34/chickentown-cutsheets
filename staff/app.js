@@ -42,19 +42,43 @@
     view: 'list'          // list | detail | edits | haccp | temp
   };
 
-  // The six sections of a cut sheet that staff track during the production week.
+  // The sections of a cut sheet that staff track during the production week.
   // Blank = not started, WIP = in progress, DONE = complete. There is no checkbox:
   // the dropdown is the single source of truth for each section's status.
   var PROGRESS_ITEMS = [
     ['whole_birds', 'Whole birds'],
     ['half_birds', 'Half birds'],
     ['spatch_birds', 'Spatch birds'],
+    ['quarter_cut_birds', 'Quarter cut birds'],
     ['full_cut_birds', 'Full cut birds'],
     ['deboning_services', 'Deboning services'],
     ['ground_product', 'Ground product'],
     ['organs', 'Organs'],
     ['bone_parts', 'Bone parts']
   ];
+
+  // Sections backed by a bird count on the cut instructions. When every count
+  // for a section is 0, there is no work to track and the row is voided.
+  // Percentage-only sections (ground, organs, bone parts) are never voided.
+  var PROGRESS_COUNT_KEYS = {
+    whole_birds: ['b_cut_whole', 't_whole_turkeys'],
+    half_birds: ['b_cut_half'],
+    spatch_birds: ['b_cut_spatch'],
+    quarter_cut_birds: ['b_cut_quarter'],
+    full_cut_birds: ['b_cut_full', 't_full_cut'],
+    deboning_services: [
+      'b_deboned_drumsticks', 'b_deboned_thighs', 'b_thighs_retail',
+      't_deboned_drumsticks', 't_deboned_thighs', 't_thighs_retail'
+    ]
+  };
+
+  function isVoidedSection(key, submission) {
+    var keys = PROGRESS_COUNT_KEYS[key];
+    if (!keys || !submission) return false;
+    var total = 0;
+    keys.forEach(function (answerKey) { total += num(submission.answers[answerKey]); });
+    return total === 0;
+  }
 
   var els = {};
   var toastTimer = null;
@@ -1132,19 +1156,22 @@
   }
 
   // ------------------------------------------------- per-cutsheet progress rail
-  function progressStats(id) {
+  function progressStats(id, submission) {
     var row = state.progressBySubmission.get(String(id)) || null;
     var answers = (row && row.answers) || {};
-    var done = 0, wip = 0;
+    var done = 0, wip = 0, active = 0, voided = 0;
     PROGRESS_ITEMS.forEach(function (pair) {
+      if (isVoidedSection(pair[0], submission)) { voided++; return; }
+      active++;
       var value = str(answers[pair[0]]);
       if (value === 'DONE') done++;
       else if (value === 'WIP') wip++;
     });
     // A WIP section counts as half complete so the bar moves during the week.
-    var pct = Math.round((done + wip * 0.5) / PROGRESS_ITEMS.length * 100);
+    // Voided sections are excluded from the denominator entirely.
+    var pct = active ? Math.round((done + wip * 0.5) / active * 100) : 100;
     return {
-      row: row, done: done, wip: wip, pct: pct,
+      row: row, done: done, wip: wip, active: active, voided: voided, pct: pct,
       submitted: !!(row && row.status === 'submitted')
     };
   }
@@ -1176,13 +1203,14 @@
     return answers;
   }
 
-  function progressDraftFor(id, row) {
+  function progressDraftFor(id, row, submission) {
     var draft = state.progressDrafts[String(id)];
     var saved = (row && row.answers) || {};
     var answers = {};
     PROGRESS_ITEMS.forEach(function (pair) {
       var key = pair[0];
-      answers[key] = draft && hasOwn(draft.answers, key) ? str(draft.answers[key]) : str(saved[key]);
+      answers[key] = isVoidedSection(key, submission) ? ''
+        : (draft && hasOwn(draft.answers, key) ? str(draft.answers[key]) : str(saved[key]));
     });
     return {
       answers: answers,
@@ -1192,9 +1220,9 @@
   }
 
   function buildProgressRail(s) {
-    var stats = progressStats(s.id);
+    var stats = progressStats(s.id, s);
     var locked = stats.submitted || state.progressUnavailable;
-    var draft = progressDraftFor(s.id, stats.row);
+    var draft = progressDraftFor(s.id, stats.row, s);
     var rail = card('Production checklist', 'One dropdown per cut-sheet section');
     rail.classList.add('progress-rail');
     var summary = el('p', { class: 'progress-summary' });
@@ -1202,12 +1230,14 @@
     function refreshSummary() {
       var done = 0, wip = 0;
       Array.prototype.forEach.call(rail.querySelectorAll('[data-progress-key]'), function (select) {
+        if (select.getAttribute('data-progress-void') === 'true') return;
         if (select.value === 'DONE') done++;
         else if (select.value === 'WIP') wip++;
       });
-      var pct = Math.round((done + wip * 0.5) / PROGRESS_ITEMS.length * 100);
-      summary.textContent = done + ' of ' + PROGRESS_ITEMS.length + ' done · ' + wip +
-        ' in progress · ' + pct + '%' + (draft.dirty ? ' · unsaved changes' : '');
+      var pct = stats.active ? Math.round((done + wip * 0.5) / stats.active * 100) : 100;
+      summary.textContent = done + ' of ' + stats.active + ' done · ' + wip +
+        ' in progress' + (stats.voided ? ' · ' + stats.voided + ' voided (0 birds)' : '') +
+        ' · ' + pct + '%' + (draft.dirty ? ' · unsaved changes' : '');
       var bar = rail.querySelector('.progress-bar');
       var fill = rail.querySelector('.progress-bar-fill');
       if (bar && fill) {
@@ -1226,19 +1256,23 @@
 
     var body = el('div', { class: 'progress-body' });
     PROGRESS_ITEMS.forEach(function (pair) {
+      var voided = isVoidedSection(pair[0], s);
       var select = el('select', {
         'data-progress-key': pair[0],
-        'aria-label': pair[1] + ' status',
-        disabled: locked,
+        'data-progress-void': voided ? 'true' : 'false',
+        'aria-label': pair[1] + ' status' + (voided ? ' — voided, 0 birds' : ''),
+        disabled: locked || voided,
         onchange: markDirty
       }, [
         el('option', { value: '', text: 'Not started' }),
         el('option', { value: 'WIP', text: 'WIP' }),
         el('option', { value: 'DONE', text: 'DONE' })
       ]);
-      select.value = draft.answers[pair[0]];
-      body.append(el('div', { class: 'progress-row' },
-        el('label', { text: pair[1] }), select));
+      select.value = voided ? '' : draft.answers[pair[0]];
+      body.append(el('div', { class: 'progress-row' + (voided ? ' voided' : '') },
+        el('label', { text: pair[1] }),
+        voided ? el('span', { class: 'void-badge', text: 'VOID · 0 birds' }) : null,
+        select));
     });
 
     var initials = el('input', {
@@ -1921,12 +1955,13 @@
           ? el('span', { class: 'pill pending', text: 'Yes (' + pending + ')' })
           : el('span', { class: 'pill', text: 'No' })),
         el('td', { class: 'list-progress' }, (function () {
-          var p = progressStats(s.id);
+          var p = progressStats(s.id, s);
           return [
             progressBar(p.pct, p.submitted),
             el('span', {
               class: 'progress-caption',
-              text: p.done + '/' + PROGRESS_ITEMS.length + ' done · ' + p.pct + '%' +
+              text: p.done + '/' + p.active + ' done' +
+                (p.voided ? ' · ' + p.voided + ' void' : '') + ' · ' + p.pct + '%' +
                 (p.submitted ? ' · Finalized' : '')
             })
           ];

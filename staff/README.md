@@ -126,12 +126,18 @@ and a test payload.
 
 Every cut sheet has its own running checklist in a sticky panel to the right of
 the detail view. It has one dropdown per cut-sheet section (whole birds, half
-birds, spatch birds, full cut birds, deboning services, ground product, organs,
-bone parts): blank
+birds, spatch birds, quarter cut birds, full cut birds, deboning services,
+ground product, organs, bone parts): blank
 means not started, `WIP` means in progress, `DONE` means complete. Enter your
 initials and click **Save progress** at any point during the week — every save
 is timestamped and audited. The submissions list shows each farm's progress bar
 and the initials/time of the last update.
+
+Sections with no birds indicated on the cut instructions are voided
+automatically: the row is disabled and marked `VOID · 0 birds`, saved as blank,
+and left out of the progress percentage. This applies to whole, half, spatch,
+quarter cut and full cut birds, and to deboning services when all deboning
+counts are zero. Percentage-only rows stay active.
 
 The manager clicks **Finalize week** at the end of the week to lock the log;
 **Reopen week** unlocks it for corrections. Both actions are manager-only on

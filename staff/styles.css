@@ -298,6 +298,12 @@ textarea { font: inherit; }
 .progress-row:last-child { border-bottom: 0; }
 .progress-row label { font-size: .88rem; }
 .progress-row select { width: 110px; padding: .3rem .4rem; }
+.progress-row.voided { opacity: .6; }
+.progress-row.voided label { text-decoration: line-through; }
+.void-badge {
+  font-size: .72rem; color: var(--muted); background: #f1f1f1;
+  border-radius: 999px; padding: .1rem .45rem; white-space: nowrap;
+}
 .progress-field { display: flex; gap: .6rem; align-items: center; margin: .4rem 0; }
 .progress-field span { font-size: .85rem; color: var(--muted); }
 .progress-field input { flex: 1; max-width: 120px; }
