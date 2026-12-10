@@ -51,7 +51,9 @@
     ['spatch_birds', 'Spatch birds'],
     ['full_cut_birds', 'Full cut birds'],
     ['deboning_services', 'Deboning services'],
-    ['ground_product', 'Ground product']
+    ['ground_product', 'Ground product'],
+    ['organs', 'Organs'],
+    ['bone_parts', 'Bone parts']
   ];
 
   var els = {};

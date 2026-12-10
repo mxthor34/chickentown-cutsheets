@@ -126,7 +126,8 @@ and a test payload.
 
 Every cut sheet has its own running checklist in a sticky panel to the right of
 the detail view. It has one dropdown per cut-sheet section (whole birds, half
-birds, spatch birds, full cut birds, deboning services, ground product): blank
+birds, spatch birds, full cut birds, deboning services, ground product, organs,
+bone parts): blank
 means not started, `WIP` means in progress, `DONE` means complete. Enter your
 initials and click **Save progress** at any point during the week — every save
 is timestamped and audited. The submissions list shows each farm's progress bar

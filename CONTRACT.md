@@ -253,8 +253,9 @@ A running checklist shown as a right-side rail on each cut sheet's detail view
 and summarized as a progress bar on the submissions list.
 
 - One row per cut sheet: `cutsheet_progress`, keyed by `submission_id`.
-- `answers` is JSONB with exactly six keys: `whole_birds`, `half_birds`,
-  `spatch_birds`, `full_cut_birds`, `deboning_services`, `ground_product`. Each
+- `answers` is JSONB with exactly eight keys: `whole_birds`, `half_birds`,
+  `spatch_birds`, `full_cut_birds`, `deboning_services`, `ground_product`,
+  `organs`, `bone_parts`. Each
   value is `''` (not started), `'WIP'`, or `'DONE'`. There is no separate
   checkbox — the dropdown is the single source of truth. The progress bar
   counts `DONE` as complete and `WIP` as half complete.

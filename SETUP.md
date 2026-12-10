@@ -23,6 +23,10 @@ In the Supabase SQL editor, run these in order (all are idempotent):
    in all cases)
 5. `supabase/migrations/20261212000000_create_cutsheet_progress.sql`
    (running per-cut-sheet checklist; idempotent)
+6. `supabase/migrations/20261212010000_add_checklist_sections.sql`
+   (adds Organs and Bone parts; replaces the save RPC; idempotent)
+7. `supabase/migrations/20261212020000_fix_checklist_function_lookup.sql`
+   (schema-qualifies the helper lookup in the save RPC; idempotent)
 
 Verify these exist: `cutsheet_submissions`, `cutsheet_edit_requests`,
 `cutsheet_audit`, functions `approve_cutsheet_edit`, `reject_cutsheet_edit`,

@@ -108,7 +108,7 @@ begin
     raise exception 'Checklist answers must be an object';
   end if;
   if length(p_answers::text) > 4000
-     or jsonb_object_length(p_answers) <> cardinality(expected) then
+     or public.jsonb_object_length(p_answers) <> cardinality(expected) then
     raise exception 'Checklist must contain exactly six sections';
   end if;
   for k, v in select key, value from jsonb_each(p_answers) loop
