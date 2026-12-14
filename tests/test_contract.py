@@ -484,6 +484,16 @@ class FunctionHardeningTests(unittest.TestCase):
                        r'\(\)\s*\nreturns trigger language plpgsql security definer')
             self.assertRegex(source, pattern)
 
+    def test_healthcheck_writes_are_rolled_back(self):
+        source = read("supabase/migrations/20261216000000_healthcheck_cutsheet_write.sql")
+        self.assertIn("healthcheck_cutsheet_write", source)
+        self.assertIn("raise exception using errcode = 'P0001'", source)
+        self.assertIn("when sqlstate 'P0001' then", source)
+        self.assertIn("grant execute on function public.healthcheck_cutsheet_write() to anon", source)
+        health = read("../Downloads/dashboard/repo/scripts/health_check.sh")
+        self.assertIn("healthcheck_cutsheet_write", health)
+        self.assertIn("client cut-sheet write path", health)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

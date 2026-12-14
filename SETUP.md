@@ -24,6 +24,9 @@ In the Supabase SQL editor, run these in order (all are idempotent):
 5. `supabase/migrations/20261215000000_qualify_jsonb_object_length.sql`
    (idempotent; repairs validators whose `search_path = ''` broke unqualified
    calls to `jsonb_object_length`, which blocked all cut-sheet and HACCP writes)
+6. `supabase/migrations/20261216000000_healthcheck_cutsheet_write.sql`
+   (idempotent; adds a rollback-only anon RPC used by the daily health check
+   to verify the client submission path without leaving any test data)
 5. `supabase/migrations/20261212000000_create_cutsheet_progress.sql`
    (running per-cut-sheet checklist; idempotent)
 6. `supabase/migrations/20261212010000_add_checklist_sections.sql`
