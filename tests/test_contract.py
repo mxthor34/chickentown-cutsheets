@@ -460,5 +460,30 @@ class ChecklistTests(unittest.TestCase):
         self.assertIn("styles.css?v=45", self.index)
 
 
+class FunctionHardeningTests(unittest.TestCase):
+    def test_public_helper_calls_are_schema_qualified(self):
+        # Functions use `set search_path = ''`; an unqualified call to a public
+        # helper fails at runtime with SQLSTATE 42883 or 42501.
+        paths = (
+            "supabase/migrations/20261203000000_create_cutsheet.sql",
+            "supabase/migrations/20261209000000_create_haccp_logs.sql",
+            "supabase/migrations/20261215000000_qualify_jsonb_object_length.sql",
+        )
+        for path in paths:
+            for line in read(path).splitlines():
+                if line.lstrip().startswith('--'):
+                    continue
+                self.assertNotRegex(
+                    line, r'(?<!\.)\bjsonb_object_length\s*\(',
+                    '%s has an unqualified helper call: %s' % (path, line))
+
+    def test_cutsheet_validators_run_as_definer(self):
+        source = read("supabase/migrations/20261203000000_create_cutsheet.sql")
+        for name in ("validate_cutsheet_submission", "validate_cutsheet_edit_request"):
+            pattern = (r'create or replace function public\.' + name +
+                       r'\(\)\s*\nreturns trigger language plpgsql security definer')
+            self.assertRegex(source, pattern)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

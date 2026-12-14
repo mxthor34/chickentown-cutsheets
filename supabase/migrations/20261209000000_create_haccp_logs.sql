@@ -152,7 +152,7 @@ begin
   if jsonb_typeof(p_answers) is distinct from 'object' then
     raise exception 'Checklist answers must be an object';
   end if;
-  if length(p_answers::text) > 20000 or jsonb_object_length(p_answers) > 100 then
+  if length(p_answers::text) > 20000 or public.jsonb_object_length(p_answers) > 100 then
     raise exception 'Checklist answers exceed maximum size';
   end if;
   for k, v in select key, value from jsonb_each(p_answers) loop

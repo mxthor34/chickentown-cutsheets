@@ -21,6 +21,9 @@ In the Supabase SQL editor, run these in order (all are idempotent):
    (idempotent; adds per-channel labels and limits. Only strictly needed if
    step 3 was already applied before those fields were added, but safe to run
    in all cases)
+5. `supabase/migrations/20261215000000_qualify_jsonb_object_length.sql`
+   (idempotent; repairs validators whose `search_path = ''` broke unqualified
+   calls to `jsonb_object_length`, which blocked all cut-sheet and HACCP writes)
 5. `supabase/migrations/20261212000000_create_cutsheet_progress.sql`
    (running per-cut-sheet checklist; idempotent)
 6. `supabase/migrations/20261212010000_add_checklist_sections.sql`

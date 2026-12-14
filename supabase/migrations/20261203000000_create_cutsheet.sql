@@ -102,7 +102,7 @@ returns integer language sql immutable set search_path = '' as $$
 $$;
 
 create or replace function public.validate_cutsheet_submission()
-returns trigger language plpgsql set search_path = '' as $$
+returns trigger language plpgsql security definer set search_path = '' as $$
 declare k text; v jsonb; n numeric; s text; bird_sum numeric := 0;
 begin
   if new.farm_name is null or length(btrim(new.farm_name)) not between 1 and 100 then
@@ -125,7 +125,7 @@ begin
     raise exception 'Slaughter date is out of range';
   end if;
   if coalesce(length(new.custom_label_notes), 0) > 500 or coalesce(length(new.notes), 0) > 1000
-     or length(new.answers::text) > 20000 or jsonb_object_length(new.answers) > 100 then
+     or length(new.answers::text) > 20000 or public.jsonb_object_length(new.answers) > 100 then
     raise exception 'Submission content exceeds maximum size';
   end if;
   for k, v in select key, value from jsonb_each(coalesce(new.answers, '{}'::jsonb)) loop
@@ -197,10 +197,10 @@ for each row execute function public.review_new_cutsheet_client();
 -- Client-proposed edits are untrusted until a manager approves them, but must
 -- still be bounded on insert to prevent oversized/invalid stored payloads.
 create or replace function public.validate_cutsheet_edit_request()
-returns trigger language plpgsql set search_path = '' as $$
+returns trigger language plpgsql security definer set search_path = '' as $$
 declare k text; v jsonb; n numeric;
 begin
-  if length(new.proposed_answers::text) > 20000 or jsonb_object_length(new.proposed_answers) > 100 then
+  if length(new.proposed_answers::text) > 20000 or public.jsonb_object_length(new.proposed_answers) > 100 then
     raise exception 'Proposed answers exceed maximum size';
   end if;
   if length(coalesce(new.notes, '')) > 1000 then raise exception 'Notes exceed maximum length'; end if;
