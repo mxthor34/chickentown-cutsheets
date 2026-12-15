@@ -1488,12 +1488,25 @@
     return answers;
   }
 
+  function editorDefault(key) {
+    // Missing keys must still produce a value the submission validator accepts.
+    if (key === 'b_wing_style') return 'split';
+    if (key === 't_bone') return 'bone_in';
+    if (key === 't_skin') return 'skin_on';
+    if (BONE_PART_KEYS.has(key)) return 'BULK';
+    if (PACKAGING_KEYS.has(key)) return 'bulk';
+    if (NUMERIC_KEYS.has(key)) return 0;
+    if (key === 'custom_labels') return false;
+    return '';
+  }
+
   function buildCutSheetEditCard(s) {
     var keys = editableKeys(s);
     var editCard = card('Edit cut sheet',
       'Manager edits keep the current status and are logged with before/after values');
     var rows = keys.map(function (key) {
-      var value = hasOwn(s.answers, key) ? s.answers[key] : effectiveValue(key, s.answers);
+      var value = hasOwn(s.answers, key) ? s.answers[key] : editorDefault(key);
+      if (value === '' || value == null) value = editorDefault(key);
       var input = editInput(key, value);
       input.setAttribute('data-edit-key', key);
       return [el('span', { text: labelFor(key) }), input];
