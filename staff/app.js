@@ -109,18 +109,29 @@
       ['Deviation', 'Re-spray batch and re-check control log']
     ]
   };
+  // Processes are not checklist completions: any subset can apply on a given
+  // day, so they are flagged 'optional' and excluded from the all-items check.
+  var HACCP_PREOP_PROCESSES = [
+    ['preop_process_slaughter', 'Slaughter', 'optional'],
+    ['preop_process_post_processing', 'Post-Processing', 'optional'],
+    ['preop_process_grinding', 'Grinding', 'optional'],
+    ['preop_process_rte', 'RTE', 'optional']
+  ];
   var HACCP_ITEMS = {
-    pre_op: [
-      ['preop_organoleptic', 'Initial organoleptic inspection — no organic debris on surfaces or equipment; slaughter areas checked for pests'],
-      ['preop_residue_wash', 'If residues found: detergent & hot-water wash completed'],
-      ['preop_thermometer_calibration', 'Thermometer calibration checked (Mondays; N/A on other days)'],
-      ['preop_sanitizer_concentration', 'Sanitizer concentrations verified with test strips (200 ppm bleach, 500 ppm PAA)'],
-      ['preop_equipment_disassembly', 'Disassemblable equipment (grinders, mixers) taken apart for adequate sanitation'],
-      ['preop_bleach_contact', 'Cold-water rinse, full bleach spray, ~2 minute contact time, cold-water rinse'],
-      ['preop_equipment_reset', 'Disassembled equipment reset for production'],
-      ['preop_final_inspection', 'Final organoleptic inspection before work begins'],
-      ['preop_lockout_tagout', 'Lock-out/tag-out: equipment unplugged, conveyor breaker off, locked and tagged']
-    ],
+    pre_op: {
+      general: [
+        ['preop_organoleptic', 'Initial organoleptic inspection — no organic debris on surfaces or equipment; slaughter areas checked for pests'],
+        ['preop_residue_wash', 'If residues found: detergent & hot-water wash completed'],
+        ['preop_thermometer_calibration', 'Thermometer calibration checked (Mondays; N/A on other days)'],
+        ['preop_sanitizer_concentration', 'Sanitizer concentrations verified with test strips (200 ppm bleach, 500 ppm PAA)'],
+        ['preop_equipment_disassembly', 'Disassemblable equipment (grinders, mixers) taken apart for adequate sanitation'],
+        ['preop_bleach_contact', 'Cold-water rinse, full bleach spray, ~2 minute contact time, cold-water rinse'],
+        ['preop_equipment_reset', 'Disassembled equipment reset for production'],
+        ['preop_final_inspection', 'Final organoleptic inspection before work begins'],
+        ['preop_lockout_tagout', 'Lock-out/tag-out: equipment unplugged, conveyor breaker off, locked and tagged']
+      ],
+      specific: { 'Processes occurring today': HACCP_PREOP_PROCESSES }
+    },
     post_op: [
       ['postop_debris_removed', 'Product debris removed; equipment requiring disassembly taken apart'],
       ['postop_pressure_wash', 'Equipment rinsed; soiled areas pressure-washed and scrubbed (scalder, plucker, bleeding cones, evisceration stations)'],
@@ -824,11 +835,25 @@
     return '—';
   }
 
+  function haccpProcessResult(value) {
+    return value === true ? 'Running' : 'Not running';
+  }
+
+  function haccpDisplay(item, value) {
+    return item[2] === 'optional' ? haccpProcessResult(value) : haccpResult(value);
+  }
+
   function haccpItemGroups(type) {
     var items = HACCP_ITEMS[type];
     if (Array.isArray(items)) return [[null, items]];
-    var groups = [['General', items.general]];
+    var groups = [];
+    // Pre-Op: process selection goes first, directly under the objective text.
+    if (type === 'pre_op' && items.specific['Processes occurring today']) {
+      groups.push(['Processes occurring today', items.specific['Processes occurring today']]);
+    }
+    groups.push(['General', items.general]);
     Object.keys(items.specific).forEach(function (title) {
+      if (type === 'pre_op' && title === 'Processes occurring today') return;
       groups.push([title, items.specific[title]]);
     });
     return groups;
@@ -918,6 +943,7 @@
           return;
         }
         var input = el('input', { type: 'checkbox', 'data-haccp-item': item[0] });
+        if (item[2] === 'optional') input.setAttribute('data-haccp-optional', 'true');
         if (saved != null) input.checked = saved === true;
         form.append(el('div', { class: 'haccp-item' },
           el('label', { class: 'haccp-check' }, input, document.createTextNode(' ' + item[1]))));
@@ -947,7 +973,8 @@
     var incomplete = false;
     Array.prototype.forEach.call(form.querySelectorAll('[data-haccp-item]'), function (input) {
       answers[input.getAttribute('data-haccp-item')] = input.checked;
-      if (!input.checked) incomplete = true;
+      // Process selectors are optional: only the days a process runs are ticked.
+      if (!input.checked && input.getAttribute('data-haccp-optional') !== 'true') incomplete = true;
     });
     Array.prototype.forEach.call(form.querySelectorAll('[data-haccp-answer]'), function (input) {
       answers[input.getAttribute('data-haccp-answer')] = input.value.trim();
@@ -1035,7 +1062,7 @@
         html.push('<table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>');
         group[1].forEach(function (item) {
           html.push('<tr><td>' + escapeHtml(item[1]) + '</td><td>' +
-            escapeHtml(haccpResult(answers[item[0]])) + '</td></tr>');
+            escapeHtml(haccpDisplay(item, answers[item[0]])) + '</td></tr>');
         });
         html.push('</tbody></table>');
       });
@@ -1121,7 +1148,8 @@
         haccpItemGroups(type).forEach(function (group) {
           if (group[0]) card.append(el('h4', { text: group[0] }));
           card.append(makeTable(['Check', 'Result'], group[1].map(function (item) {
-            return [el('span', { text: item[1] }), el('span', { text: haccpResult(answers[item[0]]) })];
+            return [el('span', { text: item[1] }),
+              el('span', { text: haccpDisplay(item, answers[item[0]]) })];
           })));
         });
         if (type === 'ccp1b') card.append(ccpRowsTable(answers.ccp_rows));

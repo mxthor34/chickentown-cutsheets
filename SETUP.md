@@ -27,6 +27,9 @@ In the Supabase SQL editor, run these in order (all are idempotent):
 6. `supabase/migrations/20261216000000_healthcheck_cutsheet_write.sql`
    (idempotent; adds a rollback-only anon RPC used by the daily health check
    to verify the client submission path without leaving any test data)
+7. `supabase/migrations/20261217000000_add_preop_processes.sql`
+   (idempotent; allows the four optional Pre-Op process selector keys in
+   `submit_haccp_log`)
 5. `supabase/migrations/20261212000000_create_cutsheet_progress.sql`
    (running per-cut-sheet checklist; idempotent)
 6. `supabase/migrations/20261212010000_add_checklist_sections.sql`

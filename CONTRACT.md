@@ -172,7 +172,14 @@ Staff-only (manager Supabase Auth) logs based on `CPS/HACCP/PRPs.odt`:
 - Check answers are JSONB keyed by the checklist item names defined in
   `staff/app.js` and `scripts/export_haccp_binder.py`. Each step is a checkbox:
   `true` means checked/completed, `false` means unchecked. There is no N/A
-  option and no corrective-action field. The Operational log is grouped into a
+  option and no corrective-action field.
+  - Pre-Op has four additional optional process selectors at the top of the
+    form, below the Objective text: `preop_process_slaughter`,
+    `preop_process_post_processing`, `preop_process_grinding` and
+    `preop_process_rte`. They are booleans stored in `answers` but are **not**
+    required for the log to be submittable — only the processes running that
+    day are ticked. Completed logs and the printable binder show them as
+    Running / Not running. The Operational log is grouped into a
   General table and four Specific sections from PRPs.odt: Slaughter — CCP1B,
   Debone / Further Processing / Ground Production, Bone Broth Production —
   CCP4B, and Pet Treat Production [VDACS]. The CCP1B log is a multi-row table
