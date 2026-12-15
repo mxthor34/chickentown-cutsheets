@@ -157,6 +157,12 @@ longer displayed in the staff view.
   `{"p_request_id": "<uuid>"}`.
 - Reject: `POST {URL}/rest/v1/rpc/reject_cutsheet_edit` with
   `{"p_request_id": "<uuid>", "p_reason": "..."}`.
+- Manager direct edit (any status, including `approved`/`submitted`):
+  `POST {URL}/rest/v1/rpc/edit_cutsheet_submission` with
+  `{"p_submission_id": "<uuid>", "p_answers": {...}, "p_reason": "...",
+  "p_initials": "AB"}`. The status is preserved; the before/after row is written
+  to `cutsheet_audit` with `edit_reason` and `edit_initials`. Top-level
+  farm/phone/date/bird/label fields are kept in sync from matching answer keys.
 
 Config is injected at deploy time into `web/config.js` and `staff/config.js`
 as `window.RBF_CUTSHEET_CONFIG = { SUPABASE_URL: '', SUPABASE_ANON_KEY: '' }`.

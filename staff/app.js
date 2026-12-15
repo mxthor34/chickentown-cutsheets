@@ -1430,6 +1430,114 @@
     return rail;
   }
 
+  // ----------------------------------------------------- manager cut-sheet edit
+  function editableKeys(s) {
+    var keys = KEY_ORDER.filter(function (key) {
+      if (COMMON_KEYS.indexOf(key) !== -1) return true;
+      return s.species === 'turkey' ? key.indexOf('t_') === 0 : key.indexOf('b_') === 0;
+    });
+    Object.keys(s.answers).forEach(function (key) {
+      if (keys.indexOf(key) === -1) keys.push(key);
+    });
+    return keys;
+  }
+
+  function editInput(key, value) {
+    var selectValues;
+    if (key === 'species') {
+      return el('input', { type: 'text', value: str(value), disabled: true });
+    }
+    if (typeof value === 'boolean') {
+      var checkbox = el('input', { type: 'checkbox' });
+      checkbox.checked = !!value;
+      return checkbox;
+    }
+    if (PACKAGING_KEYS.has(key)) selectValues = ['bulk', 'retail', 'pet_treat'];
+    else if (key === 't_bone') selectValues = ['bone_in', 'boneless'];
+    else if (key === 't_skin') selectValues = ['skin_on', 'skinless'];
+    else if (key === 'b_wing_style') selectValues = ['split', 'whole'];
+    if (selectValues) {
+      var select = el('select', {}, selectValues.map(function (option) {
+        return el('option', { value: option, text: option });
+      }));
+      if (selectValues.indexOf(str(value)) === -1) {
+        select.append(el('option', { value: str(value), text: str(value) || '—' }));
+      }
+      select.value = str(value);
+      return select;
+    }
+    if (NUMERIC_KEYS.has(key) || typeof value === 'number') {
+      return el('input', {
+        type: 'number', step: 'any', min: '0',
+        value: value == null || value === '' ? '0' : String(value)
+      });
+    }
+    return el('input', { type: 'text', value: str(value) });
+  }
+
+  function collectEditAnswers(root, keys) {
+    var answers = {};
+    keys.forEach(function (key) {
+      var input = root.querySelector('[data-edit-key="' + key + '"]');
+      if (!input) return;
+      if (input.type === 'checkbox') answers[key] = input.checked;
+      else if (input.tagName === 'SELECT') answers[key] = input.value;
+      else if (input.type === 'number') answers[key] = input.value === '' ? 0 : Number(input.value);
+      else answers[key] = input.value;
+    });
+    return answers;
+  }
+
+  function buildEditCard(s) {
+    var keys = editableKeys(s);
+    var editCard = card('Edit cut sheet',
+      'Manager edits keep the current status and are logged with before/after values');
+    var rows = keys.map(function (key) {
+      var value = hasOwn(s.answers, key) ? s.answers[key] : effectiveValue(key, s.answers);
+      var input = editInput(key, value);
+      input.setAttribute('data-edit-key', key);
+      return [el('span', { text: labelFor(key) }), input];
+    });
+    var details = el('details', { class: 'edit-fields' },
+      el('summary', { text: 'Edit client answers (' + keys.length + ' fields)' }),
+      makeTable(['Field', 'Value'], rows));
+    var reason = el('input', {
+      type: 'text', maxlength: '500', placeholder: 'Reason for this edit'
+    });
+    var initials = el('input', {
+      type: 'text', maxlength: '20', placeholder: 'Your initials'
+    });
+    var save = el('button', {
+      type: 'button', class: 'btn btn-primary btn-small', text: 'Save edit',
+      onclick: function () {
+        var who = initials.value.trim();
+        var why = reason.value.trim();
+        if (!who) { toast('Enter your initials to sign the edit.', 'error'); return; }
+        if (!why) { toast('Enter a reason for the edit.', 'error'); return; }
+        apiFetch(SUPABASE_URL + '/rest/v1/rpc/edit_cutsheet_submission', {
+          method: 'POST',
+          body: JSON.stringify({
+            p_submission_id: s.id,
+            p_answers: collectEditAnswers(editCard, keys),
+            p_reason: why,
+            p_initials: who
+          })
+        }).then(function (res) { return readJson(res); }).then(function () {
+          toast('Cut sheet updated and logged.', 'success');
+          return refreshAll();
+        }).catch(function (err) {
+          toast(err.message || 'Could not save the edit.', 'error');
+        });
+      }
+    });
+    editCard.append(details,
+      el('div', { class: 'edit-meta-fields' },
+        el('label', {}, el('span', { text: 'Reason' }), reason),
+        el('label', {}, el('span', { text: 'Initials' }), initials)),
+      el('div', { class: 'form-actions' }, save));
+    return editCard;
+  }
+
   // -------------------------------------------------------- temperature page
   // Readings are appended by the ingest Edge Function, not by this browser.
   // The PWA only reads REST views and calls manager-only RPCs, exactly like
@@ -2094,7 +2202,8 @@
       flow,
       buildOrgans(a, turkey ? 't' : 'b'),
       buildBoneParts(a, turkey ? 't' : 'b'),
-      buildLabelsAndNotes(a)
+      buildLabelsAndNotes(a),
+      buildEditCard(s)
     ];
 
     if (str(s.status) === 'pending_review') {

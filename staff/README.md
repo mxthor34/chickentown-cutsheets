@@ -151,6 +151,16 @@ included in the daily Supabase backup, and a weekly HTML log is rendered to
 `scripts/export_cutsheet_checklists.py` in the dashboard repo. See
 `CONTRACT.md` for the RPC payloads and field names.
 
+## 8. Editing a submitted cut sheet
+
+The **Edit cut sheet** card at the bottom of the detail view lets a manager
+correct any client answer even after approval — status is preserved. Expand
+"Edit client answers", change the fields, then enter a reason and your initials
+and click **Save edit**. The RPC validates the full submission the same way a
+client submission is validated, and the append-only `cutsheet_audit` records the
+before/after row with your reason and initials. Clients cannot make this call;
+only the manager account can.
+
 ## Assumptions
 
 - `cutsheet_submissions` has a JSONB `answers` column plus an id (`id` or

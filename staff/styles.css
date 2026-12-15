@@ -316,6 +316,18 @@ textarea { font: inherit; }
 .list-progress .progress-bar { height: 8px; margin-bottom: .3rem; }
 .progress-caption, .progress-updated { font-size: .82rem; color: var(--muted); }
 
+/* ---------- Manager cut-sheet edits ---------- */
+.edit-fields { margin: .3rem 0 .8rem; }
+.edit-fields > summary { cursor: pointer; font-weight: 600; }
+.edit-fields[open] > summary { margin-bottom: .6rem; }
+.edit-fields input[type='number'] { width: 100px; }
+.edit-fields input[type='checkbox'] { width: 18px; height: 18px; }
+.edit-meta-fields {
+  display: grid; grid-template-columns: 1fr 140px; gap: .6rem; margin-top: .8rem;
+}
+.edit-meta-fields span { display: block; font-size: .8rem; color: var(--muted); }
+.edit-meta-fields input { width: 100%; }
+
 /* ---------- Temperature ---------- */
 .temp-chart {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);

@@ -42,6 +42,8 @@ In the Supabase SQL editor, run these in order (all are idempotent):
    (adds Quarter cut birds; replaces the save RPC; idempotent)
 9. `supabase/migrations/20261219000000_update_haccp_operational_sop.sql`
    (aligns Operational items with PRPs.odt 12/8/2026; replaces `submit_haccp_log`)
+10. `supabase/migrations/20261220000000_add_manager_cutsheet_edit.sql`
+    (manager edit RPC; audits reason/initials; idempotent)
 
 Verify these exist: `cutsheet_submissions`, `cutsheet_edit_requests`,
 `cutsheet_audit`, functions `approve_cutsheet_edit`, `reject_cutsheet_edit`,
@@ -49,7 +51,8 @@ Verify these exist: `cutsheet_submissions`, `cutsheet_edit_requests`,
 `temp_readings`, `temp_ingest_audit`, `temp_export_audit`, `register_temp_device`,
 `begin_temp_export`, `finalize_temp_export`, `cutsheet_progress`,
 `cutsheet_progress_audit`, `save_cutsheet_progress`,
-`finalize_cutsheet_progress` and `reopen_cutsheet_progress`.
+`finalize_cutsheet_progress`, `reopen_cutsheet_progress` and
+`edit_cutsheet_submission`.
 
 ## 3. Create the manager login
 

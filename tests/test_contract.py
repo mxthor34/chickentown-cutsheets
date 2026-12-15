@@ -308,8 +308,8 @@ class TemperaturePageTests(unittest.TestCase):
         self.assertIn(".temp-register", self.css)
 
     def test_new_shell_version_is_cached(self):
-        self.assertIn("v51", self.sw)
-        self.assertIn("app.js?v=51", self.index)
+        self.assertIn("v52", self.sw)
+        self.assertIn("app.js?v=52", self.index)
         self.assertIn("res.status === 404", self.app)
 
     def test_migration_has_tables_rpcs_and_audit(self):
@@ -457,8 +457,8 @@ class ChecklistTests(unittest.TestCase):
     def test_docs_and_shell_version(self):
         self.assertIn("## Per-cut-sheet production checklist", self.contract)
         self.assertIn("## 7. Production checklist", read("staff/README.md"))
-        self.assertIn("v51", self.sw)
-        self.assertIn("app.js?v=51", self.index)
+        self.assertIn("v52", self.sw)
+        self.assertIn("app.js?v=52", self.index)
         self.assertIn("styles.css?v=45", self.index)
 
 
@@ -508,8 +508,8 @@ class HaccpProcessSelectorTests(unittest.TestCase):
         for token in ("data-haccp-optional", "haccpProcessResult",
                       "Processes occurring today"):
             self.assertIn(token, app)
-        self.assertIn("v51", read("staff/sw.js"))
-        self.assertIn("app.js?v=51", read("staff/index.html"))
+        self.assertIn("v52", read("staff/sw.js"))
+        self.assertIn("app.js?v=52", read("staff/index.html"))
         for token in ("HACCP_PROCESS_SECTIONS", "haccpSectionEnabled",
                       "if (input.disabled) return", "not applicable today",
                       "Pre-Operational log for this date"):
@@ -548,6 +548,22 @@ class HaccpProcessSelectorTests(unittest.TestCase):
                       read("CONTRACT.md"))
         self.assertIn("20261219000000_update_haccp_operational_sop.sql",
                       read("SETUP.md"))
+
+
+    def test_manager_can_edit_submitted_cutsheet(self):
+        migration = read(
+            "supabase/migrations/20261220000000_add_manager_cutsheet_edit.sql")
+        for token in ("edit_cutsheet_submission", "edit_reason", "edit_initials",
+                      "set_config('cutsheet.edit_reason'", "grant execute"):
+            self.assertIn(token, migration)
+        app = read("staff/app.js")
+        for token in ("buildEditCard", "edit_cutsheet_submission",
+                      "data-edit-key", "Save edit"):
+            self.assertIn(token, app)
+        self.assertIn("edit_cutsheet_submission", read("CONTRACT.md"))
+        self.assertIn("20261220000000_add_manager_cutsheet_edit.sql",
+                      read("SETUP.md"))
+        self.assertIn(".edit-meta-fields", read("staff/styles.css"))
 
 
 if __name__ == "__main__":
