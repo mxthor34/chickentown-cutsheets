@@ -38,7 +38,7 @@ begin
   allowed := case p_log_type
     when 'pre_op' then array[
       'preop_process_slaughter','preop_process_post_processing',
-      'preop_process_grinding','preop_process_rte',
+      'preop_process_grinding','preop_process_rte','preop_process_pet_treats',
       'preop_organoleptic','preop_residue_wash','preop_thermometer_calibration',
       'preop_sanitizer_concentration','preop_equipment_disassembly',
       'preop_bleach_contact','preop_equipment_reset','preop_final_inspection',

@@ -254,6 +254,9 @@ textarea { font: inherit; }
 .toast.success { background: var(--ok); }
 
 /* ---------- HACCP daily logs ---------- */
+.haccp-section.disabled { opacity: .55; }
+.haccp-section.disabled h4 { color: var(--muted); }
+.data-table.compact.not-applicable { color: var(--muted); }
 .haccp-infrequent { margin: 1rem 0; border: 1px solid var(--line); border-radius: 8px; padding: .75rem; }
 .haccp-infrequent summary { cursor: pointer; font-weight: 600; }
 .haccp-infrequent[open] summary { margin-bottom: .75rem; }

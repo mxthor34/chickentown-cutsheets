@@ -175,11 +175,17 @@ Staff-only (manager Supabase Auth) logs based on `CPS/HACCP/PRPs.odt`:
   option and no corrective-action field.
   - Pre-Op has four additional optional process selectors at the top of the
     form, below the Objective text: `preop_process_slaughter`,
-    `preop_process_post_processing`, `preop_process_grinding` and
-    `preop_process_rte`. They are booleans stored in `answers` but are **not**
+    `preop_process_post_processing`, `preop_process_grinding`,
+    `preop_process_rte` and `preop_process_pet_treats`. They are booleans stored in `answers` but are **not**
     required for the log to be submittable — only the processes running that
     day are ticked. Completed logs and the printable binder show them as
-    Running / Not running. The Operational log is grouped into a
+    Running / Not running. Those selections also gate the Operations log for the
+  same date: Slaughter enables "Slaughter — CCP1B"; Post-Processing or Grinding
+  enables "Debone / Further Processing / Ground Production"; RTE enables "Bone
+  Broth Production — CCP4B"; Pet Treats enables "Pet Treat Production [VDACS]".
+  "General" in Operations is always available. If no Pre-Op log exists for the
+  date, all process-specific Operations sections are disabled and shown as
+  "not applicable"; disabled items are omitted from the submitted answers. The Operational log is grouped into a
   General table and four Specific sections from PRPs.odt: Slaughter — CCP1B,
   Debone / Further Processing / Ground Production, Bone Broth Production —
   CCP4B, and Pet Treat Production [VDACS]. The CCP1B log is a multi-row table

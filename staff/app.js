@@ -115,7 +115,8 @@
     ['preop_process_slaughter', 'Slaughter', 'optional'],
     ['preop_process_post_processing', 'Post-Processing', 'optional'],
     ['preop_process_grinding', 'Grinding', 'optional'],
-    ['preop_process_rte', 'RTE', 'optional']
+    ['preop_process_rte', 'RTE', 'optional'],
+    ['preop_process_pet_treats', 'Pet Treats', 'optional']
   ];
   var HACCP_ITEMS = {
     pre_op: {
@@ -210,6 +211,17 @@
   var CCP_ROW_COUNT = 25;
 
   var HACCP_TYPES = ['pre_op', 'operational', 'post_op'];
+
+  // Operations sections are gated by the process selectors on the Pre-Op log
+  // for the same date. 'General' has no entry here and is always available.
+  var HACCP_PROCESS_SECTIONS = {
+    'Slaughter — CCP1B': ['preop_process_slaughter'],
+    'Debone / Further Processing / Ground Production': [
+      'preop_process_post_processing', 'preop_process_grinding'
+    ],
+    'Bone Broth Production — CCP4B': ['preop_process_rte'],
+    'Pet Treat Production [VDACS]': ['preop_process_pet_treats']
+  };
 
   // Labels mirror CONTRACT.md so the diff view reads like the paper form.
   var COMMON_KEYS = [
@@ -859,6 +871,18 @@
     return groups;
   }
 
+  function haccpSectionEnabled(title, date) {
+    var keys = HACCP_PROCESS_SECTIONS[title];
+    if (!keys) return true;
+    var preOp = haccpActive(date, 'pre_op');
+    var answers = preOp && preOp.answers;
+    if (!answers) return false;
+    for (var i = 0; i < keys.length; i++) {
+      if (answers[keys[i]] === true) return true;
+    }
+    return false;
+  }
+
   function haccpField(label, key, value, multiline) {
     var input = multiline
       ? el('textarea', { rows: '2', 'data-haccp-field': key })
@@ -932,22 +956,37 @@
     }
     appendHaccpCriteria(form, type);
     haccpItemGroups(type).forEach(function (group) {
-      if (group[0]) form.append(el('h4', { text: group[0] }));
+      var enabled = type !== 'operational' || haccpSectionEnabled(group[0], haccpDateValue());
+      var section = el('div', { class: 'haccp-section' + (enabled ? '' : ' disabled') });
+      if (group[0]) {
+        section.append(el('h4', {
+          text: group[0] + (enabled ? '' : ' — not applicable today')
+        }));
+      }
+      if (!enabled) {
+        section.append(el('p', {
+          class: 'muted',
+          text: 'Tick this process on the Pre-Operational log for this date to enable the checklist.'
+        }));
+      }
       group[1].forEach(function (item) {
         var saved = previous && previous.answers && hasOwn(previous.answers, item[0])
           ? previous.answers[item[0]] : null;
         if (item[2] === 'text') {
           var text = el('input', { type: 'text', 'data-haccp-answer': item[0] });
           if (saved != null) text.value = String(saved);
-          form.append(el('div', { class: 'field' }, el('label', { text: item[1] }), text));
+          text.disabled = !enabled;
+          section.append(el('div', { class: 'field' }, el('label', { text: item[1] }), text));
           return;
         }
         var input = el('input', { type: 'checkbox', 'data-haccp-item': item[0] });
         if (item[2] === 'optional') input.setAttribute('data-haccp-optional', 'true');
         if (saved != null) input.checked = saved === true;
-        form.append(el('div', { class: 'haccp-item' },
+        input.disabled = !enabled;
+        section.append(el('div', { class: 'haccp-item' },
           el('label', { class: 'haccp-check' }, input, document.createTextNode(' ' + item[1]))));
       });
+      form.append(section);
     });
     var fields = [haccpField('Initials', 'initials', previous ? previous.initials : '')];
     if (type === 'operational' || type === 'corrective_action') {
@@ -972,6 +1011,7 @@
     var answers = {};
     var incomplete = false;
     Array.prototype.forEach.call(form.querySelectorAll('[data-haccp-item]'), function (input) {
+      if (input.disabled) return;  // process not running today
       answers[input.getAttribute('data-haccp-item')] = input.checked;
       // Process selectors are optional: only the days a process runs are ticked.
       if (!input.checked && input.getAttribute('data-haccp-optional') !== 'true') incomplete = true;
@@ -1058,11 +1098,16 @@
         (log.status === 'superseded' ? ' · SUPERSEDED' : '') + '</p>');
       var answers = log.answers || {};
       haccpItemGroups(log.log_type).forEach(function (group) {
-        if (group[0]) html.push('<h3>' + escapeHtml(group[0]) + '</h3>');
+        var enabled = log.log_type !== 'operational' ||
+          haccpSectionEnabled(group[0], log.log_date);
+        var heading = group[0] + (enabled ? '' : ' — not applicable');
+        if (group[0]) html.push('<h3' + (enabled ? '' : ' class="muted"') + '>' +
+          escapeHtml(heading) + '</h3>');
         html.push('<table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>');
         group[1].forEach(function (item) {
           html.push('<tr><td>' + escapeHtml(item[1]) + '</td><td>' +
-            escapeHtml(haccpDisplay(item, answers[item[0]])) + '</td></tr>');
+            escapeHtml(enabled ? haccpDisplay(item, answers[item[0]]) : 'Not applicable') +
+            '</td></tr>');
         });
         html.push('</tbody></table>');
       });
@@ -1146,11 +1191,15 @@
             ' · Initials ' + str(active.initials)
         }));
         haccpItemGroups(type).forEach(function (group) {
-          if (group[0]) card.append(el('h4', { text: group[0] }));
+          var enabled = type !== 'operational' || haccpSectionEnabled(group[0], date);
+          if (group[0]) card.append(el('h4', {
+            text: group[0] + (enabled ? '' : ' — not applicable')
+          }));
           card.append(makeTable(['Check', 'Result'], group[1].map(function (item) {
             return [el('span', { text: item[1] }),
-              el('span', { text: haccpDisplay(item, answers[item[0]]) })];
-          })));
+              el('span', { text: enabled
+                ? haccpDisplay(item, answers[item[0]]) : 'Not applicable' })];
+          }), enabled ? '' : 'not-applicable'));
         });
         if (type === 'ccp1b') card.append(ccpRowsTable(answers.ccp_rows));
         card.append(el('p', { class: 'legend',

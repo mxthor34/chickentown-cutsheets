@@ -308,8 +308,8 @@ class TemperaturePageTests(unittest.TestCase):
         self.assertIn(".temp-register", self.css)
 
     def test_new_shell_version_is_cached(self):
-        self.assertIn("v46", self.sw)
-        self.assertIn("app.js?v=46", self.index)
+        self.assertIn("v48", self.sw)
+        self.assertIn("app.js?v=48", self.index)
         self.assertIn("res.status === 404", self.app)
 
     def test_migration_has_tables_rpcs_and_audit(self):
@@ -455,8 +455,8 @@ class ChecklistTests(unittest.TestCase):
     def test_docs_and_shell_version(self):
         self.assertIn("## Per-cut-sheet production checklist", self.contract)
         self.assertIn("## 7. Production checklist", read("staff/README.md"))
-        self.assertIn("v46", self.sw)
-        self.assertIn("app.js?v=46", self.index)
+        self.assertIn("v48", self.sw)
+        self.assertIn("app.js?v=48", self.index)
         self.assertIn("styles.css?v=45", self.index)
 
 
@@ -499,13 +499,19 @@ class HaccpProcessSelectorTests(unittest.TestCase):
     def test_preop_process_checkboxes_are_wired(self):
         app = read("staff/app.js")
         for key in ("preop_process_slaughter", "preop_process_post_processing",
-                    "preop_process_grinding", "preop_process_rte"):
+                    "preop_process_grinding", "preop_process_rte",
+                    "preop_process_pet_treats"):
             self.assertIn(key, app)
+        self.assertIn("'Pet Treats'", app)
         for token in ("data-haccp-optional", "haccpProcessResult",
                       "Processes occurring today"):
             self.assertIn(token, app)
-        self.assertIn("v46", read("staff/sw.js"))
-        self.assertIn("app.js?v=46", read("staff/index.html"))
+        self.assertIn("v48", read("staff/sw.js"))
+        self.assertIn("app.js?v=48", read("staff/index.html"))
+        for token in ("HACCP_PROCESS_SECTIONS", "haccpSectionEnabled",
+                      "if (input.disabled) return", "not applicable today",
+                      "Pre-Operational log for this date"):
+            self.assertIn(token, app)
 
     def test_new_keys_are_accepted_by_rpc(self):
         migration = read("supabase/migrations/20261217000000_add_preop_processes.sql")
@@ -514,7 +520,9 @@ class HaccpProcessSelectorTests(unittest.TestCase):
             self.assertIn(key, migration)
         self.assertIn("public.jsonb_object_length(p_answers)", migration)
         self.assertIn("security definer", migration)
-        self.assertIn("preop_process_slaughter", read("CONTRACT.md"))
+        pet_migration = read("supabase/migrations/20261218000000_add_preop_pet_treats.sql")
+        self.assertIn("preop_process_pet_treats", pet_migration)
+        self.assertIn("preop_process_pet_treats", read("CONTRACT.md"))
 
 
 if __name__ == "__main__":
