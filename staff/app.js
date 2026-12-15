@@ -148,42 +148,38 @@
     ],
     operational: {
       general: [
-        ['op_sanitation', 'Hands, arms, utensils, dip cups, tools, boards and work surfaces cleaned and sanitized as needed'],
-        ['op_cross_contamination', 'Garments hung and clean; re-entry hand wash and boot bath; hair/beard nets; no food or personal items in processing areas'],
-        ['op_pre_break', 'Pre-break: solids removed, equipment disassembled, cold-water rinse, approved sanitizer and potable-water rinse as appropriate'],
-        ['op_waste', 'Waste removed from processing areas when bins are full'],
-        ['op_allergen_control', 'Allergen-free products processed first, then allergen-containing products per Allergen Plan'],
-        ['op_cooler', 'Fridge/freezer temp and time logged; condensate and cleanliness checked; coolers cleaned weekly; >45°F after initial chilling noted in log or corrective action'],
-        ['op_packaging', 'Packaging materials protected from contamination in storage and use'],
-        ['op_chemicals', 'Food-grade sanitizers and lubricants; non-food-grade chemicals stored outside processing and packaging areas'],
-        ['op_employee_health', 'Employees instructed to report conditions that could contaminate product; symptoms monitored'],
-        ['op_product_reconditioning', 'Incidental contact with an unsanitary surface more than 12 inches from drains/waste re-conditioned per policy and logged']
+        ['op_sanitation', 'Sanitation and cleanliness of hands, arms, utensils, utensil dip cups, tools, cutting boards and work surfaces'],
+        ['op_cross_contamination', 'Outer garments hung on racks and clean; re-entry hand wash, boot dip and apron hanging/replacement; hair/beard nets; no food or personal belongings'],
+        ['op_pre_break', 'Pre-shift break: major solids removed; equipment disassembled or moved to fridge; surfaces water-rinsed and sanitized with 200 ppm bleach'],
+        ['op_waste', 'Waste removed from processing areas as needed when bins are full'],
+        ['op_allergen_control', 'Allergen-free products first, then allergens; color-coded storage and handling per Allergen Plan'],
+        ['op_cooler', 'Fridge/freezer temps logged; condensate monitored; coolers clean with no/minimal debris; doors and handles washed/sanitized; racks covered'],
+        ['op_packaging', 'Packaging materials protected from contamination in closed, sealable bins'],
+        ['op_chemicals', 'Cleaning compounds, sanitizers and lubricants labeled and stored appropriately'],
+        ['op_employee_health', 'Employees instructed to report health conditions that could contaminate product; symptoms monitored'],
+        ['op_product_reconditioning', 'Product re-conditioning completed and logged with batch code']
       ],
       specific: {
         'Slaughter — CCP1B': [
-          ['op_slaughter_dressing', 'High-risk organs containing digesta or waste carefully removed and inspected for contamination of other carcass areas'],
-          ['op_paw_batches', 'Paw batches rinsed and inspected for fecal contamination; condemned birds trigger disposal of associated batch'],
-          ['op_multispecies', 'Separate cones, rinsed plucker, washed surfaces/shackles and separate trays and bins between species'],
-          ['op_temperature_monitoring', 'Indicator bird, organ and paw probed during cooling (carcass 40°F/16 h; organs and paws 44°F/4 h)']
+          ['op_slaughter_dressing', 'Sanitary dressing adherence during vent opening and viscera separation'],
+          ['op_paw_batches', 'Paw batches stored, rinsed and inspected for fecal contamination; condemned birds trigger disposal of associated batch'],
+          ['op_multispecies', 'With a second species, cones, plucker, shackles and all surfaces/utensils washed between species'],
+          ['op_temperature_monitoring', 'One indicator bird, organ and paw probed for continuous temperature recording during cooling (carcass 40°F/16 h; organs/paws 44°F/4 h)']
         ],
         'Debone / Further Processing / Ground Production': [
-          ['op_product_identification', 'Batch and producer ID on whiteboards and lids; WIP and stored product identified'],
-          ['op_post_processing_temp', 'Indicator product probed; product does not exceed 60°F before re-cooling or freezing']
+          ['op_product_identification', 'Cooler and floor whiteboards show batch # and producer ID; lids and covers labeled with product names'],
+          ['op_post_processing_temp', 'Indicator piece from finished/deboned trays (higher risk of temperature rise) probed; product ≤60°F before re-cooling/freezing']
         ],
         'Bone Broth Production — CCP4B': [
-          ['op_broth_separated', 'RTE production confined to the RTE room with 2-stage transition zone, boot sanitation and dedicated RTE PPE'],
-          ['op_rte_sanitation', 'Floors, walls and ceilings checked and cleaned as part of RTE sanitation'],
-          ['op_rte_staging', 'Product staged on covered carts/pallets; air curtains and sealed doors; intake checks; RTE ingredients stored in zone and RTC transported in'],
-          ['op_rte_cook', 'Cook monitored continuously for 6 hours; pour at end of day through sealed pipe into separated pour room'],
-          ['op_rte_hotfill', 'Broth hot-filled, sealed and caps sanitized by inversion/positioning; containers weighed and labeled'],
-          ['op_rte_chill', 'Indicator broth container probed continuously during water chilling; CCP chill targets met; containers packed and frozen under CCP monitoring'],
-          ['op_broth_sealed_transport', 'Finished RTE broth covered and sealed during transport to freezer or main plant'],
-          ['op_broth_separated_storage', 'RTE broth stored separately from RTC product in a marked space']
+          ['op_broth_separated', 'RTE zone separation maintained during broth production'],
+          ['op_rte_sanitation', 'Secondary sanitation checks before each cook/pour stage (2 intervals)'],
+          ['op_broth_sealed_transport', 'Transport into/out of RTE zone: individually sealed, boxed and covered with additional plastic layer'],
+          ['op_rte_hotfill', 'Pour sequence checked separately from CCP4B: hot-fill → inversion → labeling → chilling'],
+          ['op_broth_separated_storage', 'RTE broth stored separately from RTC in a designated, marked space']
         ],
         'Pet Treat Production [VDACS]': [
-          ['op_pet_treat_separated', 'Pet treats spatially separated from USDA product; areas fully sanitized before USDA use'],
-          ['op_pet_treat_sanitary', 'Pet treat equipment and surfaces washed and sanitized after each run'],
-          ['op_pet_treat_odor', 'Pet treats with substantial odor temporally separated from USDA production']
+          ['op_pet_treat_separated', 'Pet treats spatially separated from USDA product; utensils/surfaces fully sanitized before USDA use'],
+          ['op_pet_treat_sanitary', 'Pet treats produced under sanitary conditions; equipment washed and sanitized after each run']
         ]
       }
     }

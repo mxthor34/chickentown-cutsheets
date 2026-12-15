@@ -308,8 +308,8 @@ class TemperaturePageTests(unittest.TestCase):
         self.assertIn(".temp-register", self.css)
 
     def test_new_shell_version_is_cached(self):
-        self.assertIn("v50", self.sw)
-        self.assertIn("app.js?v=50", self.index)
+        self.assertIn("v51", self.sw)
+        self.assertIn("app.js?v=51", self.index)
         self.assertIn("res.status === 404", self.app)
 
     def test_migration_has_tables_rpcs_and_audit(self):
@@ -457,8 +457,8 @@ class ChecklistTests(unittest.TestCase):
     def test_docs_and_shell_version(self):
         self.assertIn("## Per-cut-sheet production checklist", self.contract)
         self.assertIn("## 7. Production checklist", read("staff/README.md"))
-        self.assertIn("v50", self.sw)
-        self.assertIn("app.js?v=50", self.index)
+        self.assertIn("v51", self.sw)
+        self.assertIn("app.js?v=51", self.index)
         self.assertIn("styles.css?v=45", self.index)
 
 
@@ -508,8 +508,8 @@ class HaccpProcessSelectorTests(unittest.TestCase):
         for token in ("data-haccp-optional", "haccpProcessResult",
                       "Processes occurring today"):
             self.assertIn(token, app)
-        self.assertIn("v50", read("staff/sw.js"))
-        self.assertIn("app.js?v=50", read("staff/index.html"))
+        self.assertIn("v51", read("staff/sw.js"))
+        self.assertIn("app.js?v=51", read("staff/index.html"))
         for token in ("HACCP_PROCESS_SECTIONS", "haccpSectionEnabled",
                       "if (input.disabled) return", "not applicable today",
                       "Pre-Operational log for this date"):
@@ -536,12 +536,16 @@ class HaccpProcessSelectorTests(unittest.TestCase):
         migration = read(
             "supabase/migrations/20261219000000_update_haccp_operational_sop.sql")
         for key in ("op_product_reconditioning", "op_rte_sanitation",
-                    "op_rte_staging", "op_rte_cook", "op_rte_hotfill",
-                    "op_rte_chill", "op_pet_treat_odor"):
+                    "op_rte_hotfill", "op_broth_sealed_transport",
+                    "op_broth_separated_storage"):
             self.assertIn("['" + key + "'", app)
             self.assertIn('("' + key + '"', exporter)
-            self.assertIn("'" + key + "'", migration)
-        self.assertIn("PRPs.odt` updated 12/8/2026", read("CONTRACT.md"))
+        for key in ("op_rte_staging", "op_rte_cook", "op_rte_chill",
+                    "op_pet_treat_odor"):
+            self.assertNotIn("['" + key + "'", app)
+            self.assertNotIn('("' + key + '"', exporter)
+        self.assertIn("Operations – Generic - Sanitation SOP Log",
+                      read("CONTRACT.md"))
         self.assertIn("20261219000000_update_haccp_operational_sop.sql",
                       read("SETUP.md"))
 
