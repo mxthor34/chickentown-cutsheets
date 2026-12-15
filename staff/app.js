@@ -490,8 +490,15 @@
   function str(value) {
     return value == null ? '' : String(value);
   }
-  // Slaughter date -> processing lot code in YYDDD form (2026-12-07 -> 26341).
-  function julianLot(dateText) {
+  // Producer codes are appended to the date-based lot code (YYDDD-CODE).
+  var PRODUCER_CODES = {
+    'maranatha farms': '101',
+    'pamplin poultry': '100'
+  };
+
+  // Slaughter date -> processing lot code in YYDDD form (2026-12-07 -> 26341),
+  // with the producer code appended when the farm has one.
+  function julianLot(dateText, farmName) {
     var parts = str(dateText).split('-');
     if (parts.length !== 3) return '—';
     var year = Number(parts[0]);
@@ -502,7 +509,9 @@
     if (!year || !month || !day || parsed.getUTCFullYear() !== year ||
         parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) return '—';
     var dayOfYear = Math.floor((utc - Date.UTC(year, 0, 0)) / 86400000);
-    return String(year % 100).padStart(2, '0') + String(dayOfYear).padStart(3, '0');
+    var base = String(year % 100).padStart(2, '0') + String(dayOfYear).padStart(3, '0');
+    var code = PRODUCER_CODES[str(farmName).trim().toLowerCase()];
+    return code ? base + '-' + code : base;
   }
   function hasOwn(obj, key) {
     return Object.prototype.hasOwnProperty.call(obj || {}, key);
@@ -2209,7 +2218,7 @@
       card('Cut sheet summary', null,
         makeTable(
           ['Farm', 'LOT #', 'Slaughter date', 'Species', 'Approx birds', 'Status', 'Contact phone'],
-          [[s.farm, julianLot(s.date), s.date || '—', speciesLabel(s.species),
+          [[s.farm, julianLot(s.date, s.farm), s.date || '—', speciesLabel(s.species),
             String(num(a.approx_birds)), s.status, str(a.contact_phone) || '—']]
         )),
       flow,

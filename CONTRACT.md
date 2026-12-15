@@ -112,6 +112,11 @@ dashboard must build a farm selector from the distinct `farm_name` values in
 the loaded submissions (with an "All farms" option) so staff can toggle
 between each farm's cut sheets while keeping the date/species filters.
 
+Producer codes are appended to the date-based lot code (`YYDDD-CODE`):
+`Maranatha Farms` → `101`, `Pamplin Poultry` → `100`. Farms without a code keep
+the plain `YYDDD` lot code. Add new farms to the `PRODUCER_CODES` map in
+`staff/app.js`.
+
 ## Bird flow the staff view must make obvious
 
 **Broiler primary buckets** (sum should be compared with `approx_birds`):
