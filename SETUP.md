@@ -40,6 +40,8 @@ In the Supabase SQL editor, run these in order (all are idempotent):
    (schema-qualifies the helper lookup in the save RPC; idempotent)
 8. `supabase/migrations/20261212030000_add_quarter_cut_checklist.sql`
    (adds Quarter cut birds; replaces the save RPC; idempotent)
+9. `supabase/migrations/20261219000000_update_haccp_operational_sop.sql`
+   (aligns Operational items with PRPs.odt 12/8/2026; replaces `submit_haccp_log`)
 
 Verify these exist: `cutsheet_submissions`, `cutsheet_edit_requests`,
 `cutsheet_audit`, functions `approve_cutsheet_edit`, `reject_cutsheet_edit`,
