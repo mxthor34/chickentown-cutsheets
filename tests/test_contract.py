@@ -106,8 +106,9 @@ class ContractTests(unittest.TestCase):
         self.assertIn("'THIGHS'", self.staff)
         self.assertIn("'DRUMSTICKS'", self.staff)
         self.assertIn("# PIECES BONE-IN", self.staff)
-        self.assertIn("Math.max(0, full - thighDeboned) * 2", self.staff)
-        self.assertIn("Math.max(0, full - drumGrind) * 2", self.staff)
+        self.assertIn("var separatedLegs = Math.max(0, full - wholeLeg);", self.staff)
+        self.assertIn("Math.max(0, separatedLegs - thighDeboned) * 2", self.staff)
+        self.assertIn("Math.max(0, separatedLegs - drumGrind) * 2", self.staff)
         self.assertIn("['WHOLE LEGS', wholeLeg * 2]", self.staff)
         self.assertIn("deboningBlocks(a, 'b')", self.staff)
         self.assertIn("deboningBlocks(a, 't')", self.staff)
@@ -308,8 +309,8 @@ class TemperaturePageTests(unittest.TestCase):
         self.assertIn(".temp-register", self.css)
 
     def test_new_shell_version_is_cached(self):
-        self.assertIn("v54", self.sw)
-        self.assertIn("app.js?v=54", self.index)
+        self.assertIn("v55", self.sw)
+        self.assertIn("app.js?v=55", self.index)
         self.assertIn("res.status === 404", self.app)
 
     def test_migration_has_tables_rpcs_and_audit(self):
@@ -457,8 +458,8 @@ class ChecklistTests(unittest.TestCase):
     def test_docs_and_shell_version(self):
         self.assertIn("## Per-cut-sheet production checklist", self.contract)
         self.assertIn("## 7. Production checklist", read("staff/README.md"))
-        self.assertIn("v54", self.sw)
-        self.assertIn("app.js?v=54", self.index)
+        self.assertIn("v55", self.sw)
+        self.assertIn("app.js?v=55", self.index)
         self.assertIn("styles.css?v=45", self.index)
 
 
@@ -508,8 +509,8 @@ class HaccpProcessSelectorTests(unittest.TestCase):
         for token in ("data-haccp-optional", "haccpProcessResult",
                       "Processes occurring today"):
             self.assertIn(token, app)
-        self.assertIn("v54", read("staff/sw.js"))
-        self.assertIn("app.js?v=54", read("staff/index.html"))
+        self.assertIn("v55", read("staff/sw.js"))
+        self.assertIn("app.js?v=55", read("staff/index.html"))
         for token in ("HACCP_PROCESS_SECTIONS", "haccpSectionEnabled",
                       "if (input.disabled) return", "not applicable today",
                       "Pre-Operational log for this date"):

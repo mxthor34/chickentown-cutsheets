@@ -2377,15 +2377,17 @@
       ['THIGHS', thighDeboned, thighDeboned * 2, thighGrind * 2, thighRetail * 2],
       ['DRUMSTICKS', drumGrind, drumGrind * 2, drumGrind * 2, 0]
     ];
-    // Bone-in pieces are the remaining full-cut birds, two pieces per bird.
+    // Birds sent out with whole legs are not cut into separate thighs/drums.
+    // Bone-in pieces come only from the remaining full-cut birds, two per bird.
+    var separatedLegs = Math.max(0, full - wholeLeg);
     var boneInRows = [
-      ['THIGHS', Math.max(0, full - thighDeboned) * 2],
-      ['DRUMSTICKS', Math.max(0, full - drumGrind) * 2]
+      ['THIGHS', Math.max(0, separatedLegs - thighDeboned) * 2],
+      ['DRUMSTICKS', Math.max(0, separatedLegs - drumGrind) * 2]
     ];
     if (prefix === 'b') boneInRows.push(['WHOLE LEGS', wholeLeg * 2]);
     return [
       el('h4', { text: 'Deboning services' }),
-      el('p', { class: 'service-note', text: 'These services apply to birds already counted in the cut instructions above — do NOT add these bird counts to the bird total. Each deboned bird yields 2 pieces; DEBONE (# Pieces) is split between grinding and retail packs. Thigh bird counts combine both grinding and retail selections; drumsticks are deboned for grinding only.' }),
+      el('p', { class: 'service-note', text: 'These services apply to birds already counted in the cut instructions above — do NOT add these bird counts to the bird total. Each deboned bird yields 2 pieces; DEBONE (# Pieces) is split between grinding and retail packs. Thigh bird counts combine both grinding and retail selections; drumsticks are deboned for grinding only. Whole-leg birds are removed from the bone-in thigh and drumstick counts below (two pieces per remaining full-cut bird).' }),
       makeTable(['Part', 'DEBONE (# Birds)', 'DEBONE (# Pieces)', '# PIECES (For Grinding)', '# PIECES (For Retail Packs)'],
         rows.map(function (r) {
           return [el('strong', { text: r[0] }),

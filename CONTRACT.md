@@ -125,6 +125,7 @@ not as additional birds.
 Expected parts per bird:
 - Quarter cut: 2 leg-quarter packs, 2 split-breast packs, 1 whole-wings (6 pk), bulk back boxes (30 lb)
 - Full cut: 1 lb boneless breasts, 1 lb tenders, 4-pk bone-in thighs, 4-pk drumsticks, 12-pk split wings / 6-pk whole wings, bulk back boxes (30 lb)
+- Whole-leg birds (`b_whole_leg`) leave whole and are not cut into separate legs: bone-in thigh and drumstick pieces are `max(0, full_cut - b_whole_leg - deboned for that part) * 2`. Whole-leg pieces are shown as `b_whole_leg * 2`.
 - Whole / Half / Spatch: as labelled, no further breakdown
 
 **Turkey full cut:** show the selected breast-pack count, bone-in/boneless,
