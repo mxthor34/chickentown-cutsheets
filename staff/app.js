@@ -1488,7 +1488,7 @@
     return answers;
   }
 
-  function buildEditCard(s) {
+  function buildCutSheetEditCard(s) {
     var keys = editableKeys(s);
     var editCard = card('Edit cut sheet',
       'Manager edits keep the current status and are logged with before/after values');
@@ -2203,7 +2203,7 @@
       buildOrgans(a, turkey ? 't' : 'b'),
       buildBoneParts(a, turkey ? 't' : 'b'),
       buildLabelsAndNotes(a),
-      buildEditCard(s)
+      buildCutSheetEditCard(s)
     ];
 
     if (str(s.status) === 'pending_review') {
