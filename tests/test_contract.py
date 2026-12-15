@@ -308,8 +308,8 @@ class TemperaturePageTests(unittest.TestCase):
         self.assertIn(".temp-register", self.css)
 
     def test_new_shell_version_is_cached(self):
-        self.assertIn("v48", self.sw)
-        self.assertIn("app.js?v=48", self.index)
+        self.assertIn("v49", self.sw)
+        self.assertIn("app.js?v=49", self.index)
         self.assertIn("res.status === 404", self.app)
 
     def test_migration_has_tables_rpcs_and_audit(self):
@@ -408,14 +408,16 @@ class ChecklistTests(unittest.TestCase):
     def test_zero_bird_sections_are_voided(self):
         for token in ("PROGRESS_COUNT_KEYS", "isVoidedSection",
                       "data-progress-void", "VOID · 0 birds", "stats.active",
-                      "b_cut_quarter", "t_whole_turkeys"):
+                      "b_cut_quarter", "t_whole_turkeys",
+                      "ground_product: ['b_ground_plain_pct', 't_ground_plain_pct']"):
             self.assertIn(token, self.app)
         self.assertIn(".progress-row.voided", self.css)
         self.assertIn(".void-badge", self.css)
         for token in ("COUNT_KEYS", "is_voided", "Voided (0 birds)",
-                      "b_cut_quarter"):
+                      "b_cut_quarter", '"ground_product": ["b_ground_plain_pct"'):
             self.assertIn(token, self.exporter)
         self.assertIn("voided automatically", self.contract)
+        self.assertIn("Ground product (`b_ground_plain_pct`", self.contract)
         self.assertIn("voided\nautomatically", read("staff/README.md"))
 
     def test_migration_has_rpcs_audit_and_rls(self):
@@ -455,8 +457,8 @@ class ChecklistTests(unittest.TestCase):
     def test_docs_and_shell_version(self):
         self.assertIn("## Per-cut-sheet production checklist", self.contract)
         self.assertIn("## 7. Production checklist", read("staff/README.md"))
-        self.assertIn("v48", self.sw)
-        self.assertIn("app.js?v=48", self.index)
+        self.assertIn("v49", self.sw)
+        self.assertIn("app.js?v=49", self.index)
         self.assertIn("styles.css?v=45", self.index)
 
 
@@ -506,8 +508,8 @@ class HaccpProcessSelectorTests(unittest.TestCase):
         for token in ("data-haccp-optional", "haccpProcessResult",
                       "Processes occurring today"):
             self.assertIn(token, app)
-        self.assertIn("v48", read("staff/sw.js"))
-        self.assertIn("app.js?v=48", read("staff/index.html"))
+        self.assertIn("v49", read("staff/sw.js"))
+        self.assertIn("app.js?v=49", read("staff/index.html"))
         for token in ("HACCP_PROCESS_SECTIONS", "haccpSectionEnabled",
                       "if (input.disabled) return", "not applicable today",
                       "Pre-Operational log for this date"):

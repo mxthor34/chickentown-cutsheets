@@ -57,9 +57,10 @@
     ['bone_parts', 'Bone parts']
   ];
 
-  // Sections backed by a bird count on the cut instructions. When every count
-  // for a section is 0, there is no work to track and the row is voided.
-  // Percentage-only sections (ground, organs, bone parts) are never voided.
+  // Sections backed by a bird count (or percentage of birds) on the cut
+  // instructions. When every count for a section is 0, there is no work to
+  // track and the row is voided. Ground product is voided at 0% allocation.
+  // Organs and bone parts are never voided.
   var PROGRESS_COUNT_KEYS = {
     whole_birds: ['b_cut_whole', 't_whole_turkeys'],
     half_birds: ['b_cut_half'],
@@ -69,7 +70,8 @@
     deboning_services: [
       'b_deboned_drumsticks', 'b_deboned_thighs', 'b_thighs_retail',
       't_deboned_drumsticks', 't_deboned_thighs', 't_thighs_retail'
-    ]
+    ],
+    ground_product: ['b_ground_plain_pct', 't_ground_plain_pct']
   };
 
   function isVoidedSection(key, submission) {

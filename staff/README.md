@@ -137,7 +137,8 @@ Sections with no birds indicated on the cut instructions are voided
 automatically: the row is disabled and marked `VOID · 0 birds`, saved as blank,
 and left out of the progress percentage. This applies to whole, half, spatch,
 quarter cut and full cut birds, and to deboning services when all deboning
-counts are zero. Percentage-only rows stay active.
+counts are zero. Ground product is voided when the client allocated 0% to
+ground. Organs and bone parts stay active.
 
 The manager clicks **Finalize week** at the end of the week to lock the log;
 **Reopen week** unlocks it for corrections. Both actions are manager-only on

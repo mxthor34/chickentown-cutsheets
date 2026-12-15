@@ -275,9 +275,10 @@ and summarized as a progress bar on the submissions list.
 - Voiding: a section backed by a bird count (`b_cut_whole`/`t_whole_turkeys`,
   `b_cut_half`, `b_cut_spatch`, `b_cut_quarter`, `b_cut_full`/`t_full_cut`, and
   the deboning-service counts) is voided automatically when all of those counts
-  are `0`. Voided rows are disabled, stored as blank, and excluded from the
-  progress denominator. Percentage-only sections (ground product, organs, bone
-  parts) are never voided.
+  are `0`. Ground product (`b_ground_plain_pct`/`t_ground_plain_pct`) is voided
+  when the allocation is `0%`. Voided rows are disabled, stored as blank, and
+  excluded from the progress denominator. Organs and bone parts are never
+  voided.
 - Sign-off fields: `initials`, `updated_by` and `updated_at` are stamped by the
   server on every save; `status` is `open` or `submitted`, with `submitted_at`
   set at week-end finalization. `cutsheet_progress_audit` is append-only and
