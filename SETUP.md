@@ -34,6 +34,8 @@ In the Supabase SQL editor, run these in order (all are idempotent):
    (idempotent; adds the Pet Treats selector key)
 9. `supabase/migrations/20261219000000_temp_frame_key.sql`
    (idempotent; deduplicates ChirpStack v4 frames which have no `fCnt`)
+10. `supabase/migrations/20261220000000_grant_service_role_temp.sql`
+    (grants the `service_role` key table access used by the ingest Edge Function)
 5. `supabase/migrations/20261212000000_create_cutsheet_progress.sql`
    (running per-cut-sheet checklist; idempotent)
 6. `supabase/migrations/20261212010000_add_checklist_sections.sql`

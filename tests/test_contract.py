@@ -349,6 +349,8 @@ class TemperaturePageTests(unittest.TestCase):
             self.assertIn(token, self.function)
         self.assertIn("temp_reading_frame_key_idx",
                       read("supabase/migrations/20261219000000_temp_frame_key.sql"))
+        self.assertIn("grant select on public.temp_devices",
+                      read("supabase/migrations/20261220000000_grant_service_role_temp.sql"))
         self.assertNotIn("SUPABASE_SERVICE_ROLE_KEY", self.index)
         self.assertIn("INGEST_SECRET", self.function_doc)
 
