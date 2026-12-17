@@ -129,6 +129,74 @@ chart and lets a manager register probes in advance. To connect devices later:
 5. Send the documented test payload from the function README to verify the
    whole path before commissioning the real probe.
 
+## 7. Dragino hardware commissioning (field checklist)
+
+Use this when adding another transmitter. Keep device EUIs, AppKeys and the
+webhook secret out of git; enter them only in ChirpStack and the phone app.
+
+### Before powering the device
+
+1. Change the gateway and built-in ChirpStack default passwords. Keep their
+   admin ports on the LAN/VPN only — never port-forward them to the internet.
+2. Confirm the frequency band and sub-band match the gateway radio. For US915
+   FSB2 the ChirpStack device profile region config is `us915_1`; a profile on
+   the wrong sub-band produces join requests with no join accept.
+3. In ChirpStack: create/locate the application, device profile, and device
+   (DevEUI, JoinEUI, AppKey from the label). Register the same DevEUI on the
+   staff Temperature tab, with channel labels and limits. Limits are entered in
+   °F and stored in °C.
+4. Confirm the HTTP integration points at the ingest function with the
+   `x-ingest-secret` header. Config downlinks use **fPort 2**.
+
+### Verify in this order
+
+1. **Gateway traffic log** (`https://<gateway>/cgi-bin/log-traffic.has`) — look
+   for `Join Accept`, then periodic `Data Up` frames and the fPort/counter.
+   Short button press (~1 s) sends an uplink immediately; a press over ~3 s
+   forces a rejoin and resets the frame counter.
+2. **ChirpStack** — device last-seen, LoRaWAN frames, and the downlink queue.
+3. **Supabase** — `temp_readings` (new rows with non-null `temperature_c`) and
+   `temp_ingest_audit` (reject reasons such as unsupported fPort or device not
+   registered). Edge Function logs show 4xx/5xx.
+4. **Staff Temperature tab** — two points per uplink, labelled channels. The
+   default date range rolls forward; if a point is missing, check the From/To
+   fields before suspecting the device. Times display in Eastern, readings in °F.
+
+### Decoder rule
+
+Always fetch the **model-specific** decoder from
+`dragino/dragino-end-node-decoder` rather than trusting generic docs. The
+LTC2‑LB differs from the LTC2: byte 2 is interrupt/alarm flags (not an EXT
+mode), temperatures are `signed16 / 10` at bytes 3–4 (Ch1) and 5–6 (Ch2) on
+fPort 2; fPort 3 datalog records put Ch1 at +4 and Ch2 at +2; `-327.6` means
+"no probe connected". The ingest function implements this in
+`supabase/functions/ingest-temp/index.ts`.
+
+### Useful downlinks (hex, fPort 2)
+
+| Command | Bytes | Purpose |
+| --- | --- | --- |
+| `AT+TDC` | `01 00 01 2c` | 300 s (5 minute) transmit interval |
+| `AT+ENPTCHNUM=2` | `a1 02` | enable both PT100 channels |
+| `AT+EXT=1` | `a2 01` | temperature mode (ignored by the LTC2‑LB decoder) |
+
+Bluetooth/AT configuration was unreliable in the field; prefer LoRaWAN
+downlinks, and note that the decoder must handle whatever mode the device
+actually sends.
+
+### Pitfalls already solved
+
+- **No readings after a rejoin:** the frame counter restarts and collides with
+  old rows. Dedupe on `frame_key` (ChirpStack `deduplicationId`), never on
+  `fCnt`; the old partial unique index was dropped in migration
+  `20261221000000_drop_temp_fcnt_dedupe.sql`.
+- **HTTP 502 on every uplink:** one implausible value violated
+  `temp_reading_value` and failed the whole batch. Out-of-range readings are
+  now kept as rows with a flag, and failed inserts are audited.
+- **Stale dashboard after code changes:** bump both the `app.js?v=` query in
+  `staff/index.html` and `CACHE_VERSION` in `staff/sw.js`.
+- After any change, verify with two consecutive runs of the health check.
+
 ## Security notes
 
 - The anon key is public by design; RLS is the access boundary.
