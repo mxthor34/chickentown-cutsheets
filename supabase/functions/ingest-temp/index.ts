@@ -170,13 +170,20 @@ function decodeLtc2(frame: Frame): { rows: Reading[]; error?: string } {
 
     for (let channel = 1; channel <= 2; channel++) {
       const reading: Reading = { ...base, channel, quality_flags: base.quality_flags.slice() };
-      const raw = signed16(frame.bytes, i + 2 + channel * 2);
+      // Payload layout: BAT(2) | Status+EXT(1) | Ch1(2) | Ch2(2) | Unix(4).
+      // Channel starts at byte 3, so Ch1 = i+3, Ch2 = i+5.
+      const raw = signed16(frame.bytes, i + 1 + channel * 2);
       if (scale === 0) {
         reading.quality_flags.push('RESISTANCE_MODE');
       } else {
         const value = raw / scale;
         if (value <= -327) {
+          // -327.67 is the device's "no probe connected" sentinel.
           reading.quality_flags.push('PROBE_DISCONNECTED');
+        } else if (!isFinite(value) || value < -300 || value > 500) {
+          // Never let one implausible value violate temp_reading_value and
+          // fail the whole batch insert; keep the row but omit the reading.
+          reading.quality_flags.push('OUT_OF_RANGE');
         } else {
           reading.temperature_c = Number(value.toFixed(2));
         }
