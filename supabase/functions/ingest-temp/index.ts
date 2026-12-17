@@ -121,6 +121,34 @@ function unsigned32(bytes: number[], i: number): number {
   return ((bytes[i] << 24) | (bytes[i + 1] << 16) | (bytes[i + 2] << 8) | bytes[i + 3]) >>> 0;
 }
 
+/*
+ * PT100 resistance (ohms) -> degrees C, IEC 751 Callendar-Van Dusen with
+ * R0 = 100 ohm. Used when the LTC2 is in EXT=3 (resistance) mode, so a
+ * working temperature reading does not depend on reconfiguring the device.
+ */
+function pt100ToC(ohms: number): number | null {
+  if (!isFinite(ohms) || ohms < 20 || ohms > 300) return null;
+  const a = 3.9083e-3;
+  const b = -5.775e-7;
+  const c = -4.183e-12;
+  const ratio = ohms / 100 - 1;
+  if (ratio >= 0) {
+    const disc = a * a + 4 * b * ratio;
+    if (disc < 0) return null;
+    return (-a + Math.sqrt(disc)) / (2 * b);
+  }
+  // Below 0 C the c term matters; solve iteratively.
+  let t = ratio / a;
+  for (let i = 0; i < 12; i++) {
+    const f = a * t + b * t * t + c * (t - 100) * t * t * t - ratio;
+    const d = a + 2 * b * t + c * (4 * t * t * t - 300 * t * t);
+    if (!isFinite(d) || d === 0) return null;
+    t -= f / d;
+    if (!isFinite(t)) return null;
+  }
+  return t;
+}
+
 function baseReading(frame: Frame, batteryMv: number, deviceTimeIso: string | null): Reading {
   const batteryV = Number((batteryMv / 1000).toFixed(3));
   const flags: string[] = [];
@@ -174,7 +202,20 @@ function decodeLtc2(frame: Frame): { rows: Reading[]; error?: string } {
       // Channel starts at byte 3, so Ch1 = i+3, Ch2 = i+5.
       const raw = signed16(frame.bytes, i + 1 + channel * 2);
       if (scale === 0) {
-        reading.quality_flags.push('RESISTANCE_MODE');
+        // EXT=3 sends ohms (raw/100); convert to temperature so the reading
+        // is still usable without having to reconfigure the sensor.
+        const ohms = raw / 100;
+        if (ohms <= -327) {
+          reading.quality_flags.push('PROBE_DISCONNECTED');
+        } else {
+          const derived = pt100ToC(ohms);
+          if (derived === null || derived < -200 || derived > 500) {
+            reading.quality_flags.push('OUT_OF_RANGE');
+          } else {
+            reading.temperature_c = Number(derived.toFixed(2));
+            reading.quality_flags.push('FROM_RESISTANCE');
+          }
+        }
       } else {
         const value = raw / scale;
         if (value <= -327) {
