@@ -241,7 +241,7 @@
         <div class="table-wrap">
           <table class="data-table compact">
             <thead>
-              <tr><th>Time</th><th>Probe / location</th><th>Ch</th><th>Temperature</th><th>Battery</th><th>Source</th><th>Flags</th></tr>
+              <tr><th>Time (EST)</th><th>Probe / location</th><th>Ch</th><th>Temperature (°F)</th><th>Battery</th><th>Source</th><th>Flags</th></tr>
             </thead>
             <tbody id="temp-history"></tbody>
           </table>
@@ -265,10 +265,10 @@
             <div class="field"><label for="td-label-2">Channel 2 label</label><input id="td-label-2" maxlength="80" value="Product internal"></div>
             <div class="field"><label for="td-cal-ref">Calibration reference</label><input id="td-cal-ref" maxlength="120" placeholder="Certificate / meter ID"></div>
             <div class="field"><label for="td-cal-due">Calibration due</label><input id="td-cal-due" type="date"></div>
-            <div class="field"><label for="td-min-1">Channel 1 lower limit (&deg;C)</label><input id="td-min-1" type="number" step="0.01" placeholder="e.g. 0"></div>
-            <div class="field"><label for="td-max-1">Channel 1 upper limit (&deg;C)</label><input id="td-max-1" type="number" step="0.01" placeholder="e.g. 5"></div>
-            <div class="field"><label for="td-min-2">Channel 2 lower limit (&deg;C)</label><input id="td-min-2" type="number" step="0.01" placeholder="e.g. 0"></div>
-            <div class="field"><label for="td-max-2">Channel 2 upper limit (&deg;C)</label><input id="td-max-2" type="number" step="0.01" placeholder="e.g. 5"></div>
+            <div class="field"><label for="td-min-1">Channel 1 lower limit (&deg;F)</label><input id="td-min-1" type="number" step="0.01" placeholder="e.g. 32"></div>
+            <div class="field"><label for="td-max-1">Channel 1 upper limit (&deg;F)</label><input id="td-max-1" type="number" step="0.01" placeholder="e.g. 41"></div>
+            <div class="field"><label for="td-min-2">Channel 2 lower limit (&deg;F)</label><input id="td-min-2" type="number" step="0.01" placeholder="e.g. 32"></div>
+            <div class="field"><label for="td-max-2">Channel 2 upper limit (&deg;F)</label><input id="td-max-2" type="number" step="0.01" placeholder="e.g. 41"></div>
             <button type="submit" class="btn btn-primary" id="td-submit">Save probe</button>
           </form>
           <p id="temp-device-error" class="notice notice-error hidden" role="alert"></p>
@@ -287,6 +287,6 @@
   -->
   <script src="./config.example.js"></script>
   <script src="./config.js"></script>
-  <script src="./app.js?v=58"></script>
+  <script src="./app.js?v=59"></script>
 </body>
 </html>

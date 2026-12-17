@@ -842,9 +842,8 @@
   function haccpDateValue() {
     var value = str(els.haccpDate && els.haccpDate.value);
     if (value) return value;
-    var now = new Date();
-    return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') +
-      '-' + String(now.getDate()).padStart(2, '0');
+    var parts = zonedParts(new Date());
+    return parts ? zonedDate(parts) : '';
   }
 
   function haccpActive(date, type) {
@@ -1096,7 +1095,7 @@
       'th,td{border:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}',
       'th{background:#eef3ef}</style></head><body>',
       '<h1>Chickentown Processing — HACCP sanitation logs</h1>',
-      '<p>Generated ' + escapeHtml(new Date().toISOString()) + '</p>'];
+      '<p>Generated ' + escapeHtml(formatTempTime(new Date(), true)) + '</p>'];
     logs.slice().sort(function (a, b) {
       return str(a.log_date).localeCompare(str(b.log_date)) || str(a.log_type).localeCompare(str(b.log_type));
     }).forEach(function (log) {
@@ -1280,11 +1279,9 @@
   function formatProgressStamp(value) {
     var text = str(value);
     if (!text) return '—';
-    var date = new Date(text);
-    if (isNaN(date.getTime())) return text;
-    return isoDate(date).slice(5) + ' ' +
-      String(date.getHours()).padStart(2, '0') + ':' +
-      String(date.getMinutes()).padStart(2, '0');
+    var parts = zonedParts(text);
+    if (!parts) return text;
+    return parts.month + '-' + parts.day + ' ' + parts.hour + ':' + parts.minute;
   }
 
   function collectProgress(root) {
@@ -1577,12 +1574,8 @@
     // still include uplinks that arrived after it was first loaded.
     var to = new Date();
     var from = new Date(to.getTime() - 24 * 60 * 60 * 1000);
-    function inputValue(d) {
-      return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
-        'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-    }
-    els.tempFrom.value = inputValue(from);
-    els.tempTo.value = inputValue(to);
+    els.tempFrom.value = zonedInputValue(from);
+    els.tempTo.value = zonedInputValue(to);
   }
 
   function fetchTempDevices() {
@@ -1603,10 +1596,10 @@
     tempEnsureRange();
     var params = ['select=*', 'order=time.asc', 'limit=5000'];
     if (els.tempFrom && els.tempFrom.value) {
-      params.push('time=gte.' + encodeURIComponent(new Date(els.tempFrom.value).toISOString()));
+      params.push('time=gte.' + encodeURIComponent(zonedInputToIso(els.tempFrom.value)));
     }
     if (els.tempTo && els.tempTo.value) {
-      params.push('time=lt.' + encodeURIComponent(new Date(els.tempTo.value).toISOString()));
+      params.push('time=lt.' + encodeURIComponent(zonedInputToIso(els.tempTo.value)));
     }
     var device = els.tempDevice ? els.tempDevice.value : '';
     if (device) params.push('device_eui=eq.' + encodeURIComponent(device));
@@ -1670,26 +1663,69 @@
     }).sort(function (a, b) { return Date.parse(a.time) - Date.parse(b.time); });
   }
 
-  // Plant time is always shown in Eastern time, even if a staff browser is
-  // set to UTC or another zone. Intl handles EST/EDT and DST transitions.
-  var TEMP_TIME_ZONE = 'America/New_York';
-  function formatTempTime(value, withDate) {
-    var d = new Date(value);
-    if (isNaN(d.getTime())) return str(value);
+  // The whole dashboard runs on plant time (Eastern), even if a staff browser
+  // is set to UTC or another zone. Intl handles EST/EDT and DST transitions.
+  var DASH_TIME_ZONE = 'America/New_York';
+  var TEMP_TIME_ZONE = DASH_TIME_ZONE;
+
+  function zonedParts(value) {
+    var d = value instanceof Date ? value : new Date(value);
+    if (isNaN(d.getTime())) return null;
     var parts = {};
     new Intl.DateTimeFormat('en-US', {
-      timeZone: TEMP_TIME_ZONE,
+      timeZone: DASH_TIME_ZONE,
       year: 'numeric', month: '2-digit', day: '2-digit',
       hour: '2-digit', minute: '2-digit', hour12: false,
       timeZoneName: 'short'
     }).formatToParts(d).forEach(function (p) {
       if (p.type !== 'literal') parts[p.type] = p.value;
     });
-    var hour = pad2(String(Number(parts.hour) % 24));
-    var clock = hour + ':' + parts.minute;
+    parts.hour = pad2(String(Number(parts.hour) % 24));
+    return parts;
+  }
+
+  function formatTempTime(value, withDate) {
+    var parts = zonedParts(value);
+    if (!parts) return str(value);
+    var clock = parts.hour + ':' + parts.minute;
     return withDate
       ? parts.year + '-' + parts.month + '-' + parts.day + ' ' + clock + ' ' + (parts.timeZoneName || 'ET')
       : clock;
+  }
+
+  function zonedDate(parts) {
+    return parts.year + '-' + parts.month + '-' + parts.day;
+  }
+
+  // Value for a datetime-local input, in Eastern wall-clock time.
+  function zonedInputValue(value) {
+    var parts = zonedParts(value);
+    if (!parts) return '';
+    return zonedDate(parts) + 'T' + parts.hour + ':' + parts.minute;
+  }
+
+  // Parse a datetime-local value as Eastern wall time into a UTC instant.
+  // Guessing in UTC then correcting by the zone offset handles EST and EDT.
+  function zonedInputToIso(text) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(str(text));
+    if (!m) return new Date(text).toISOString();
+    var guess = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+    var p = zonedParts(new Date(guess));
+    if (!p) return new Date(guess).toISOString();
+    var shifted = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute));
+    return new Date(guess - (shifted - guess)).toISOString();
+  }
+
+  // Readings stay in Celsius in the database; staff see Fahrenheit.
+  function cToF(value) {
+    return value == null ? null : Number(value) * 9 / 5 + 32;
+  }
+  function fToC(value) {
+    return value == null ? null : (Number(value) - 32) * 5 / 9;
+  }
+  function formatTempF(value, places) {
+    if (value == null || !isFinite(Number(value))) return '—';
+    return cToF(value).toFixed(places == null ? 2 : places) + ' °F';
   }
 
   function svgEl(tag, attrs, children) {
@@ -1725,10 +1761,10 @@
     rows.forEach(function (r) {
       if (selected && r.device_eui !== selected) return;
       var limits = tempLimits(tempDeviceFor(r.device_eui), r.channel);
-      if (limits.min != null) lows.push(limits.min);
-      if (limits.max != null) highs.push(limits.max);
+      if (limits.min != null) lows.push(cToF(limits.min));
+      if (limits.max != null) highs.push(cToF(limits.max));
     });
-    var bounds = rows.map(function (r) { return Number(r.temperature_c); });
+    var bounds = rows.map(function (r) { return cToF(Number(r.temperature_c)); });
     var low = lows.length ? Math.min.apply(null, lows) : Infinity;
     var high = highs.length ? Math.max.apply(null, highs) : -Infinity;
     var min = Math.min.apply(null, bounds.concat(isFinite(low) ? [low] : []));
@@ -1761,8 +1797,8 @@
       var limits = tempLimits(tempDeviceFor(r.device_eui), r.channel);
       if (limits.min != null && limits.max != null && limits.max > limits.min) {
         svg.append(svgEl('rect', {
-          x: left, y: yOf(limits.max), width: plotW,
-          height: Math.max(yOf(limits.min) - yOf(limits.max), 1),
+          x: left, y: yOf(cToF(limits.max)), width: plotW,
+          height: Math.max(yOf(cToF(limits.min)) - yOf(cToF(limits.max)), 1),
           fill: '#e2f1e9', 'fill-opacity': '0.35'
         }));
       }
@@ -1782,7 +1818,7 @@
       }));
     }
     svg.append(svgEl('text', {
-      x: left - 8, y: top - 3, 'text-anchor': 'end', class: 'temp-axis-label', text: '°C'
+      x: left - 8, y: top - 3, 'text-anchor': 'end', class: 'temp-axis-label', text: '°F'
     }));
 
     // Time axis: start, middle and end.
@@ -1821,14 +1857,14 @@
       segments.forEach(function (segment) {
         if (segment.length === 1) {
           svg.append(svgEl('circle', {
-            cx: xOf(segment[0].time), cy: yOf(segment[0].temperature_c),
+            cx: xOf(segment[0].time), cy: yOf(cToF(segment[0].temperature_c)),
             r: 2.5, fill: color
           }));
           return;
         }
         svg.append(svgEl('polyline', {
           points: segment.map(function (r) {
-            return xOf(r.time).toFixed(1) + ',' + yOf(r.temperature_c).toFixed(1);
+            return xOf(r.time).toFixed(1) + ',' + yOf(cToF(r.temperature_c)).toFixed(1);
           }).join(' '),
           fill: 'none', stroke: color, 'stroke-width': '2',
           'stroke-linejoin': 'round', 'stroke-linecap': 'round'
@@ -1836,7 +1872,7 @@
       });
       var last = points[points.length - 1];
       svg.append(svgEl('circle', {
-        cx: xOf(last.time), cy: yOf(last.temperature_c), r: 3.5, fill: color
+        cx: xOf(last.time), cy: yOf(cToF(last.temperature_c)), r: 3.5, fill: color
       }));
     });
 
@@ -1868,8 +1904,8 @@
     }).length;
     els.tempSummary.replaceChildren(el('p', {
       class: 'muted',
-      text: rows.length + ' readings · min ' + min.toFixed(2) + ' °C · max ' + max.toFixed(2) +
-        ' °C · average ' + avg.toFixed(2) + ' °C · ' + excursions + ' outside registered limits'
+      text: rows.length + ' readings · min ' + cToF(min).toFixed(2) + ' °F · max ' + cToF(max).toFixed(2) +
+        ' °F · average ' + cToF(avg).toFixed(2) + ' °F · ' + excursions + ' outside registered limits'
     }));
   }
 
@@ -1882,7 +1918,7 @@
         el('span', { text: formatTempTime(r.time, true) }),
         el('span', { text: tempChannelLabel(r) }),
         el('span', { text: String(r.channel) }),
-        el('span', { text: r.temperature_c == null ? '—' : Number(r.temperature_c).toFixed(2) + ' °C' }),
+        el('span', { text: formatTempF(r.temperature_c) }),
         el('span', { text: r.battery_v == null ? '—' : Number(r.battery_v).toFixed(2) + ' V' }),
         el('span', { text: r.source === 'datalog_backfill' ? 'Recovered' : 'Live' }),
         el('span', { text: (r.quality_flags && r.quality_flags.length) ? r.quality_flags.join(', ') : '—' })
@@ -1916,6 +1952,11 @@
       var text = str(value).trim();
       return text === '' ? null : Number(text);
     }
+    // Limits are entered in °F but stored in °C like the readings.
+    function optionalFahrenheit(value) {
+      var n = optionalNumber(value);
+      return n == null || !isFinite(n) ? null : Number(fToC(n).toFixed(2));
+    }
     var body = {
       p_dev_eui: eui,
       p_label: str(els.tdLabel.value).trim(),
@@ -1926,10 +1967,10 @@
       p_channel2_label: str(els.tdLabel2.value).trim() || 'Channel 2',
       p_calibration_ref: str(els.tdCalRef.value).trim(),
       p_calibration_due: str(els.tdCalDue.value) || null,
-      p_threshold1_min: optionalNumber(els.tdMin1.value),
-      p_threshold1_max: optionalNumber(els.tdMax1.value),
-      p_threshold2_min: optionalNumber(els.tdMin2.value),
-      p_threshold2_max: optionalNumber(els.tdMax2.value)
+      p_threshold1_min: optionalFahrenheit(els.tdMin1.value),
+      p_threshold1_max: optionalFahrenheit(els.tdMax1.value),
+      p_threshold2_min: optionalFahrenheit(els.tdMin2.value),
+      p_threshold2_max: optionalFahrenheit(els.tdMax2.value)
     };
     els.tdSubmit.disabled = true;
     callRpc('register_temp_device', body, 'Probe saved. It is ready for the device to join.')
@@ -1954,11 +1995,11 @@
       '# from_utc,' + result.from_time,
       '# to_utc,' + result.to_time,
       '# device_filter,' + str(result.device_filter || 'all'),
-      '# local_timezone,' + str((window.Intl && Intl.DateTimeFormat().resolvedOptions().timeZone) || ''),
+      '# local_timezone,' + DASH_TIME_ZONE,
       '# record_count,' + result.rows.length,
-      '# note,Times are device timestamps when available; see quality_flags.'
+      '# note,Times are device timestamps when available; temperatures are °F; see quality_flags.'
     ];
-    var header = 'timestamp_utc,timestamp_local,device_eui,probe_label,channel_label,location,channel,temperature_c,' +
+    var header = 'timestamp_utc,timestamp_local,device_eui,probe_label,channel_label,location,channel,temperature_f,' +
       'battery_v,f_port,f_cnt,source,quality_flags,calibration_ref';
     var lines = result.rows.map(function (r) {
       return [
@@ -1969,7 +2010,7 @@
         csvCell(tempChannelLabel(r)),
         csvCell(r.location),
         r.channel,
-        r.temperature_c,
+        cToF(r.temperature_c) == null ? '' : cToF(r.temperature_c).toFixed(2),
         r.battery_v,
         r.f_port,
         r.f_cnt,
@@ -2012,8 +2053,8 @@
   function exportTempCsv() {
     if (!els.tempFrom || !els.tempTo) return;
     tempEnsureRange();
-    var from = new Date(els.tempFrom.value).toISOString();
-    var to = new Date(els.tempTo.value).toISOString();
+    var from = zonedInputToIso(els.tempFrom.value);
+    var to = zonedInputToIso(els.tempTo.value);
     var device = els.tempDevice ? els.tempDevice.value : '';
     els.tempExport.disabled = true;
     apiFetch(SUPABASE_URL + '/rest/v1/rpc/begin_temp_export', {
@@ -2113,14 +2154,17 @@
 
   // --------------------------------------------------------------- list view
   function isoDate(date) {
-    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') +
-      '-' + String(date.getDate()).padStart(2, '0');
+    var parts = zonedParts(date);
+    if (!parts) return '';
+    return zonedDate(parts);
   }
   function currentWeekRange() {
-    var today = new Date();
-    var daysSinceMonday = (today.getDay() + 6) % 7;
-    var monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysSinceMonday);
-    var sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+    // Use Eastern "today" so the week matches the plant day, not the browser's.
+    var p = zonedParts(new Date());
+    var today = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), 12);
+    var daysSinceMonday = (new Date(today).getUTCDay() + 6) % 7;
+    var monday = new Date(today - daysSinceMonday * 86400000);
+    var sunday = new Date(monday.getTime() + 6 * 86400000);
     return { from: isoDate(monday), to: isoDate(sunday) };
   }
   function activeRange() {
