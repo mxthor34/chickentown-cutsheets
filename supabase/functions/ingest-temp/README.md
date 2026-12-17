@@ -34,6 +34,12 @@ supabase functions deploy ingest-temp --no-verify-jwt
 `--no-verify-jwt` is required because a LoRaWAN network server cannot obtain a
 Supabase user JWT. Access is still protected by `INGEST_SECRET`.
 
+If deploying through the Supabase dashboard instead of the CLI, turn **off**
+"Verify JWT with legacy secret" in the function's Settings tab before saving.
+The `service_role` key used by the function also needs the grants in
+`supabase/migrations/20261220000000_grant_service_role_temp.sql` — it bypasses
+RLS but still needs table privileges.
+
 ## 4. Point the network server at it
 
 The URL is:
