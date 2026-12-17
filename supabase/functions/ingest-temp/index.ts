@@ -121,34 +121,6 @@ function unsigned32(bytes: number[], i: number): number {
   return ((bytes[i] << 24) | (bytes[i + 1] << 16) | (bytes[i + 2] << 8) | bytes[i + 3]) >>> 0;
 }
 
-/*
- * PT100 resistance (ohms) -> degrees C, IEC 751 Callendar-Van Dusen with
- * R0 = 100 ohm. Used when the LTC2 is in EXT=3 (resistance) mode, so a
- * working temperature reading does not depend on reconfiguring the device.
- */
-function pt100ToC(ohms: number): number | null {
-  if (!isFinite(ohms) || ohms < 20 || ohms > 300) return null;
-  const a = 3.9083e-3;
-  const b = -5.775e-7;
-  const c = -4.183e-12;
-  const ratio = ohms / 100 - 1;
-  if (ratio >= 0) {
-    const disc = a * a + 4 * b * ratio;
-    if (disc < 0) return null;
-    return (-a + Math.sqrt(disc)) / (2 * b);
-  }
-  // Below 0 C the c term matters; solve iteratively.
-  let t = ratio / a;
-  for (let i = 0; i < 12; i++) {
-    const f = a * t + b * t * t + c * (t - 100) * t * t * t - ratio;
-    const d = a + 2 * b * t + c * (4 * t * t * t - 300 * t * t);
-    if (!isFinite(d) || d === 0) return null;
-    t -= f / d;
-    if (!isFinite(t)) return null;
-  }
-  return t;
-}
-
 function baseReading(frame: Frame, batteryMv: number, deviceTimeIso: string | null): Reading {
   const batteryV = Number((batteryMv / 1000).toFixed(3));
   const flags: string[] = [];
@@ -181,53 +153,49 @@ function baseReading(frame: Frame, batteryMv: number, deviceTimeIso: string | nu
  * EXT 1 => 0.01 C, EXT 2 => 0.1 C, EXT 3 => resistance (no temperature).
  * FPort 3 carries datalog/poll replies; -327.67 means "no probe connected".
  */
+/*
+ * LTC2-LB (the model in use) per Dragino's own ChirpStack v4 decoder:
+ *   FPort 2: BAT(2) | flags(1) | Ch1(2, /10) | Ch2(2, /10) | Unix(4)
+ *   FPort 3: 11-byte datalog records (Ch1 at +4, Ch2 at +2, /10)
+ * Byte 2 is interrupt/alarm flags, NOT an EXT mode selector; temperatures are
+ * always in tenths of a degree. -327.6 means "no probe connected".
+ */
 function decodeLtc2(frame: Frame): { rows: Reading[]; error?: string } {
+  const bytes = frame.bytes;
+  if (frame.fPort === 2 && bytes.length !== 11) {
+    return { rows: [], error: 'FPort 2 requires 11 bytes' };
+  }
   if (frame.fPort !== 2 && frame.fPort !== 3) {
     return { rows: [], error: `Unsupported LTC2 fPort ${frame.fPort}` };
   }
-  const rows: Reading[] = [];
-  for (let i = 0; i + 11 <= frame.bytes.length; i += 11) {
-    const batteryMv = ((frame.bytes[i] << 8) | frame.bytes[i + 1]) & 0x3fff;
-    const ext = frame.bytes[i + 2] & 0x0f;
-    const pollReply = ((frame.bytes[i + 2] & 0x40) >> 6) === 1;
-    const deviceTime = new Date(unsigned32(frame.bytes, i + 7) * 1000).toISOString();
-    const base = baseReading(frame, batteryMv, deviceTime);
-    base.source = frame.fPort === 3 || pollReply ? 'datalog_backfill' : 'live';
-    if (pollReply) base.quality_flags.push('POLL_REPLY');
-    const scale = ext === 1 ? 100 : ext === 2 ? 10 : 0;
+  if (frame.fPort === 3 && (bytes.length === 0 || bytes.length % 11 !== 0)) {
+    return { rows: [], error: 'FPort 3 requires complete 11-byte records' };
+  }
 
+  const rows: Reading[] = [];
+  for (let i = 0; i + 11 <= bytes.length; i += 11) {
+    const batteryMv = (bytes[i] << 8) | bytes[i + 1];
+    const flagsByte = bytes[i + 2];
+    const deviceTime = new Date(unsigned32(bytes, i + 7) * 1000).toISOString();
+    const base = baseReading(frame, batteryMv, deviceTime);
+    base.source = frame.fPort === 3 ? 'datalog_backfill' : 'live';
+    if (frame.fPort === 3 && ((bytes[i + 6] >> 7) & 0x01)) {
+      base.quality_flags.push('POLL_REPLY');
+    }
+    if (flagsByte & 0x01) base.quality_flags.push('INTERRUPT');
+
+    // In datalog records the channels are at +4 and +2; in normal uplinks
+    // they are at +3 and +5.
+    const offsets = frame.fPort === 3 ? [4, 2] : [3, 5];
     for (let channel = 1; channel <= 2; channel++) {
       const reading: Reading = { ...base, channel, quality_flags: base.quality_flags.slice() };
-      // Payload layout: BAT(2) | Status+EXT(1) | Ch1(2) | Ch2(2) | Unix(4).
-      // Channel starts at byte 3, so Ch1 = i+3, Ch2 = i+5.
-      const raw = signed16(frame.bytes, i + 1 + channel * 2);
-      if (scale === 0) {
-        // EXT=3 sends ohms (raw/100); convert to temperature so the reading
-        // is still usable without having to reconfigure the sensor.
-        const ohms = raw / 100;
-        if (ohms <= -327) {
-          reading.quality_flags.push('PROBE_DISCONNECTED');
-        } else {
-          const derived = pt100ToC(ohms);
-          if (derived === null || derived < -200 || derived > 500) {
-            reading.quality_flags.push('OUT_OF_RANGE');
-          } else {
-            reading.temperature_c = Number(derived.toFixed(2));
-            reading.quality_flags.push('FROM_RESISTANCE');
-          }
-        }
+      const value = signed16(bytes, i + offsets[channel - 1]) / 10;
+      if (value <= -327) {
+        reading.quality_flags.push('PROBE_DISCONNECTED');
+      } else if (!isFinite(value) || value < -200 || value > 850) {
+        reading.quality_flags.push('OUT_OF_RANGE');
       } else {
-        const value = raw / scale;
-        if (value <= -327) {
-          // -327.67 is the device's "no probe connected" sentinel.
-          reading.quality_flags.push('PROBE_DISCONNECTED');
-        } else if (!isFinite(value) || value < -300 || value > 500) {
-          // Never let one implausible value violate temp_reading_value and
-          // fail the whole batch insert; keep the row but omit the reading.
-          reading.quality_flags.push('OUT_OF_RANGE');
-        } else {
-          reading.temperature_c = Number(value.toFixed(2));
-        }
+        reading.temperature_c = Number(value.toFixed(2));
       }
       rows.push(reading);
     }
