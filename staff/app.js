@@ -1670,12 +1670,25 @@
     }).sort(function (a, b) { return Date.parse(a.time) - Date.parse(b.time); });
   }
 
+  // Plant time is always shown in Eastern time, even if a staff browser is
+  // set to UTC or another zone. Intl handles EST/EDT and DST transitions.
+  var TEMP_TIME_ZONE = 'America/New_York';
   function formatTempTime(value, withDate) {
     var d = new Date(value);
     if (isNaN(d.getTime())) return str(value);
-    var clock = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    var parts = {};
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: TEMP_TIME_ZONE,
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false,
+      timeZoneName: 'short'
+    }).formatToParts(d).forEach(function (p) {
+      if (p.type !== 'literal') parts[p.type] = p.value;
+    });
+    var hour = pad2(String(Number(parts.hour) % 24));
+    var clock = hour + ':' + parts.minute;
     return withDate
-      ? d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + clock
+      ? parts.year + '-' + parts.month + '-' + parts.day + ' ' + clock + ' ' + (parts.timeZoneName || 'ET')
       : clock;
   }
 
