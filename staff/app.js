@@ -39,6 +39,7 @@
     progressUnavailable: false, // true if the progress table has not been migrated yet
     tempReadings: [],     // temperature readings in the selected range
     tempDevices: [],      // registered Dragino probes
+    tempRangeTouched: false, // true once staff customise the temperature date range
     view: 'list'          // list | detail | edits | haccp | temp
   };
 
@@ -682,6 +683,7 @@
     state.haccpLogs = [];
     state.tempReadings = [];
     state.tempDevices = [];
+    state.tempRangeTouched = false;
     state.pendingBySubmission = new Map();
     state.selectedFarm = '';
     state.current = null;
@@ -1570,7 +1572,9 @@
   function pad2(value) { return ('0' + value).slice(-2); }
 
   function tempEnsureRange() {
-    if (!els.tempFrom || els.tempFrom.value) return;
+    if (!els.tempFrom || state.tempRangeTouched) return;
+    // Keep the default range rolling: a dashboard left open overnight must
+    // still include uplinks that arrived after it was first loaded.
     var to = new Date();
     var from = new Date(to.getTime() - 24 * 60 * 60 * 1000);
     function inputValue(d) {
@@ -2615,8 +2619,8 @@
     els.haccpDate.addEventListener('change', renderHaccp);
 
     els.refreshTemp.addEventListener('click', function () { refreshAll(); });
-    els.tempFrom.addEventListener('change', function () { fetchTempReadings().then(renderTemp).catch(function () {}); });
-    els.tempTo.addEventListener('change', function () { fetchTempReadings().then(renderTemp).catch(function () {}); });
+    els.tempFrom.addEventListener('change', function () { state.tempRangeTouched = true; fetchTempReadings().then(renderTemp).catch(function () {}); });
+    els.tempTo.addEventListener('change', function () { state.tempRangeTouched = true; fetchTempReadings().then(renderTemp).catch(function () {}); });
     els.tempDevice.addEventListener('change', function () { fetchTempReadings().then(renderTemp).catch(function () {}); });
     els.tempChannel.addEventListener('change', renderTemp);
     els.tempExport.addEventListener('click', exportTempCsv);
