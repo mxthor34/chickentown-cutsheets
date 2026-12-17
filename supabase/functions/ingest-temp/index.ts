@@ -307,16 +307,60 @@ Deno.serve(async (req) => {
     return json({ error: decoded.error || 'No readings decoded', devEui: frame.devEui }, 422);
   }
 
+  // ChirpStack's deduplicationId is the reliable identity for a frame: fCnt
+  // restarts after a rejoin, so it must never be used to reject readings.
+  // Pre-filter on frame_key because ignore-duplicates does not cover the
+  // schema's partial unique indexes (a 23505 would fail the whole batch).
+  const frameKeys = Array.from(new Set(decoded.rows.map((r) => r.frame_key)));
+  const keyFilter = frameKeys.map((k) => `"${k.replace(/"/g, '\\"')}"`).join(',');
+  const existingRes = await fetch(
+    `${supabaseUrl}/rest/v1/temp_readings?select=frame_key` +
+    `&device_eui=eq.${frame.devEui}&frame_key=in.(${keyFilter})`,
+    { headers }
+  );
+  if (!existingRes.ok) {
+    return json({
+      error: 'Could not check for duplicate readings',
+      detail: await existingRes.text()
+    }, 502);
+  }
+  const existing = await existingRes.json();
+  const seen = new Set(
+    (Array.isArray(existing) ? existing : []).map((r: any) => r.frame_key)
+  );
+  const before = decoded.rows.length;
+  decoded.rows = decoded.rows.filter((r) => !seen.has(r.frame_key));
+  const skipped = before - decoded.rows.length;
+
+  if (decoded.rows.length === 0) {
+    if (skipped > 0) {
+      await audit(headers, supabaseUrl, frame.devEui, 'duplicate', {
+        count: skipped, f_cnt: frame.fCnt
+      });
+    }
+    return json({
+      ok: true,
+      network: frame.network,
+      device: device.label || frame.devEui,
+      received: 0,
+      inserted: 0,
+      duplicates: skipped,
+      readings: []
+    });
+  }
+
   const insertRes = await fetch(`${supabaseUrl}/rest/v1/temp_readings?select=id`, {
     method: 'POST',
     headers: { ...headers, Prefer: 'resolution=ignore-duplicates,return=representation' },
     body: JSON.stringify(decoded.rows)
   });
   if (!insertRes.ok) {
-    return json({ error: 'Could not store readings', detail: await insertRes.text() }, 502);
+    const detail = await insertRes.text();
+    await audit(headers, supabaseUrl, frame.devEui, 'rejected', { reason: 'insert_failed', detail });
+    return json({ error: 'Could not store readings', detail }, 502);
   }
   const inserted = await insertRes.json();
-  const duplicates = decoded.rows.length - (Array.isArray(inserted) ? inserted.length : 0);
+  const duplicates = skipped + decoded.rows.length - (Array.isArray(inserted) ? inserted.length : 0);
   if (duplicates > 0) {
     await audit(headers, supabaseUrl, frame.devEui, 'duplicate', { count: duplicates, f_cnt: frame.fCnt });
   }
