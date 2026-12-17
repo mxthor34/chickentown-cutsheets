@@ -18,7 +18,9 @@
 type Frame = {
   devEui: string;
   fPort: number;
-  fCnt: number;
+  // ChirpStack v4 omits fCnt and supplies a deduplicationId instead.
+  fCnt: number | null;
+  frameKey: string;
   bytes: number[];
   receivedAt: string;
   network: string;
@@ -32,7 +34,8 @@ type Reading = {
   humidity_pct: number | null;
   battery_v: number;
   f_port: number;
-  f_cnt: number;
+  f_cnt: number | null;
+  frame_key: string;
   device_time: string;
   received_at: string;
   source: 'live' | 'datalog_backfill';
@@ -65,26 +68,34 @@ function decodeBase64(input: string): number[] {
 function normalize(body: any): Frame | null {
   let devEui = '';
   let fPort = 0;
-  let fCnt = 0;
+  let fCnt: number | null = null;
+  let frameKey = '';
   let b64 = '';
   let receivedAt = '';
   let network = 'unknown';
 
-  // ChirpStack v3/v4 webhook ("Uplink" event).
+  // ChirpStack v3/v4 webhook ("Uplink" event). v4 omits fCnt; use the
+  // deduplicationId that ChirpStack supplies for the same purpose.
   if (body && body.deviceInfo && typeof body.data === 'string') {
     devEui = body.deviceInfo.devEui || body.deviceInfo.dev_eui || '';
     fPort = Number(body.fPort ?? body.port ?? 0);
-    fCnt = Number(body.fCnt ?? body.fcnt ?? 0);
+    if (body.fCnt != null || body.fcnt != null) fCnt = Number(body.fCnt ?? body.fcnt);
     b64 = body.data;
     receivedAt = body.time || body.receivedAt || new Date().toISOString();
+    frameKey = body.deduplicationId
+      ? `dedup:${body.deduplicationId}`
+      : `cs:${receivedAt}:${devEui}:${fPort}:${b64}`;
     network = 'chirpstack';
   // The Things Stack v3 webhook / MQTT JSON.
   } else if (body && body.uplink_message && body.end_device_ids) {
     devEui = body.end_device_ids.dev_eui || '';
     fPort = Number(body.uplink_message.f_port ?? 0);
-    fCnt = Number(body.uplink_message.f_cnt ?? 0);
+    if (body.uplink_message.f_cnt != null) fCnt = Number(body.uplink_message.f_cnt);
     b64 = body.uplink_message.frm_payload || '';
     receivedAt = body.uplink_message.received_at || body.received_at || new Date().toISOString();
+    frameKey = fCnt != null
+      ? `cnt:${fCnt}`
+      : `ttn:${receivedAt}:${devEui}:${fPort}:${b64}`;
     network = 'ttn';
   } else {
     return null;
@@ -95,7 +106,10 @@ function normalize(body: any): Frame | null {
   if (!bytes.length) return null;
   const parsed = Date.parse(receivedAt);
   if (!isFinite(parsed)) receivedAt = new Date().toISOString();
-  return { devEui: devEui.toLowerCase(), fPort, fCnt, bytes, receivedAt, network };
+  return {
+    devEui: devEui.toLowerCase(), fPort, fCnt, frameKey,
+    bytes, receivedAt, network
+  };
 }
 
 function signed16(bytes: number[], i: number): number {
@@ -126,6 +140,7 @@ function baseReading(frame: Frame, batteryMv: number, deviceTimeIso: string | nu
     battery_v: batteryV,
     f_port: frame.fPort,
     f_cnt: frame.fCnt,
+    frame_key: frame.frameKey,
     device_time: deviceTimeIso || frame.receivedAt,
     received_at: frame.receivedAt,
     source: 'live',

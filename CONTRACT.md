@@ -267,7 +267,8 @@ state, and probes can be registered before devices are purchased.
   f_cnt)` frames are ignored by the unique index.
 - Reading fields: `time` (device timestamp when sane, otherwise receipt time),
   `device_time`, `received_at`, `device_eui`, `channel`, `temperature_c`,
-  `humidity_pct`, `battery_v`, `f_port`, `f_cnt`, `source`
+  `humidity_pct`, `battery_v`, `f_port`, `f_cnt`, `frame_key`
+  (ChirpStack `deduplicationId` or TTN `f_cnt`), `source`
   (`live` | `datalog_backfill`), `quality_flags`. Flags: `LOW_BATTERY`,
   `CLOCK_DRIFT`, `POLL_REPLY`, `RESISTANCE_MODE`, `PROBE_DISCONNECTED`.
   Probe-disconnected sentinel values are stored as `NULL` + flag, never as a

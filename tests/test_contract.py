@@ -344,8 +344,11 @@ class TemperaturePageTests(unittest.TestCase):
     def test_ingest_decodes_both_device_families(self):
         for token in ("decodeLtc2", "decodeLht65n", "x-ingest-secret",
                       "resolution=ignore-duplicates", "PROBE_DISCONNECTED",
-                      "CLOCK_DRIFT", "datalog_backfill", "ChirpStack", "TTN"):
+                      "CLOCK_DRIFT", "datalog_backfill", "ChirpStack", "TTN",
+                      "deduplicationId", "frame_key"):
             self.assertIn(token, self.function)
+        self.assertIn("temp_reading_frame_key_idx",
+                      read("supabase/migrations/20261219000000_temp_frame_key.sql"))
         self.assertNotIn("SUPABASE_SERVICE_ROLE_KEY", self.index)
         self.assertIn("INGEST_SECRET", self.function_doc)
 

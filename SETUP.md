@@ -32,6 +32,8 @@ In the Supabase SQL editor, run these in order (all are idempotent):
    `submit_haccp_log`)
 8. `supabase/migrations/20261218000000_add_preop_pet_treats.sql`
    (idempotent; adds the Pet Treats selector key)
+9. `supabase/migrations/20261219000000_temp_frame_key.sql`
+   (idempotent; deduplicates ChirpStack v4 frames which have no `fCnt`)
 5. `supabase/migrations/20261212000000_create_cutsheet_progress.sql`
    (running per-cut-sheet checklist; idempotent)
 6. `supabase/migrations/20261212010000_add_checklist_sections.sql`
