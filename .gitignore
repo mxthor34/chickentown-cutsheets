@@ -6,6 +6,8 @@ web/config.js
 staff/config.js
 station/config.json
 station/queue.sqlite3
+# Supabase CLI local link/state (project ref, versions) — not source
+supabase/.temp/
 .DS_Store
 *.log
 *.token

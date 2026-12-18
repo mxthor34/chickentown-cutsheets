@@ -239,6 +239,32 @@ actually sends.
    to validate weighing, printing, logging, offline queueing and recovery with
    mock services.
 
+## 9. Supabase CLI (recommended for migrations)
+
+The Supabase CLI is installed at `~/.local/bin/supabase` (v3.7.0). It is
+device-logged-in with a token at `~/.supabase/access-token` (mode 600, outside
+the repo), and this repo is linked to the CPS project
+(`fmdloqhenjggcoanenqf`). No browser login is needed for routine SQL work.
+The local link state in `supabase/.temp/` is gitignored.
+
+From the repo root:
+
+```sh
+# Read-only check against the linked production project
+~/.local/bin/supabase db query --remote --read-only \
+  "select count(*) from public.product_groups"
+
+# Apply one migration explicitly
+~/.local/bin/supabase db query --remote --yes \
+  --file supabase/migrations/<name>.sql
+```
+
+Prefer an explicit `--file` over `supabase db push`: this project's migrations
+were originally applied in the SQL editor and
+`supabase_migrations.schema_migrations` is absent, so `db push` would treat
+every file as unapplied. The migration files are idempotent, but explicitly
+naming the file makes the change unambiguous.
+
 ## Security notes
 
 - The anon key is public by design; RLS is the access boundary.
