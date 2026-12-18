@@ -62,6 +62,7 @@ Both apps are served from the same GitHub Pages site:
 - [x] Dragino hardware purchased, webhook connected, and end-to-end uplink verified
 - [x] ERP core migration, weigh-event function and station agent drafted
 - [x] Staff Labels tab (SKUs, versioned ZPL templates, PNG → logo conversion)
+- [x] Product groups in the Labels tab (VistaTrac-style SKU classification)
 - [x] Staff Production & Trace tab (units, cases, weight, dates, lot codes, CSV)
 - [x] Hardware-free station selftest (mock Supabase + mock printer) passing
 - [x] Seed data for starting SKUs, logo and label template prepared

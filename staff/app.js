@@ -41,10 +41,12 @@
     tempDevices: [],      // registered Dragino probes
     tempRangeTouched: false, // true once staff customise the temperature date range
     products: [],         // ERP SKU master (with customer + template embedded)
+    productGroups: [],    // product classification groups (VistaTrac-style)
     labelTemplates: [],   // versioned ZPL templates
     labelAssets: [],      // logo ^GF snippets
     weighRows: [],        // weigh_trace rows for the current report filter
     selectedProductId: '',// product open in the label editor
+    selectedGroupId: '',  // group open in the group editor
     selectedTemplateId: '',// template open in the label editor
     traceFrom: '',        // production report date filters (yyyy-mm-dd)
     traceTo: '',
@@ -824,9 +826,14 @@
       fetchErpTable(
         'products?select=id,sku,name,customer_id,species,description,ingredients,' +
         'target_net_g,tolerance_g,default_tare_g,units_per_case,label_template_id,is_active,' +
-        'customers(name),label_templates(id,name,zpl,version,is_approved,approved_by,approved_at)' +
+        'group_id,customers(name),product_groups(name),' +
+        'label_templates(id,name,zpl,version,is_approved,approved_by,approved_at)' +
         '&order=sku.asc',
         function (rows) { state.products = rows; }
+      ),
+      fetchErpTable(
+        'product_groups?select=id,name&order=name.asc',
+        function (rows) { state.productGroups = rows; }
       ),
       fetchErpTable(
         'label_templates?select=*&order=name.asc,version.desc',
@@ -2758,12 +2765,98 @@
     }).catch(function (err) { toast('Save failed: ' + err.message, 'error'); });
   }
 
+  // Groups classify SKUs the same way the VistaTrac Product Master "Groups"
+  // list does. The list is master data; assigning a group is part of the SKU form.
+  function groupNameFor(product) {
+    var group = embedded(product, 'product_groups');
+    if (group && group.name) return group.name;
+    group = state.productGroups.find(function (g) { return g.id === product.group_id; });
+    return group ? group.name : '—';
+  }
+
+  function buildGroupsCard() {
+    var selected = state.productGroups.find(function (g) { return g.id === state.selectedGroupId; }) || null;
+    var rows = state.productGroups.map(function (g) {
+      var count = state.products.filter(function (p) { return p.group_id === g.id; }).length;
+      return { cells: [
+        el('div', { class: 'button-row' },
+          el('button', {
+            type: 'button', class: 'btn btn-small',
+            text: selected && selected.id === g.id ? 'Editing' : 'Edit',
+            onclick: function () { startGroupEdit(g); }
+          }),
+          el('button', {
+            type: 'button', class: 'btn btn-small', text: 'Delete',
+            onclick: function () { deleteGroup(g); }
+          })
+        ),
+        el('strong', { text: g.name }),
+        String(count)
+      ] };
+    });
+    var form = el('div', {},
+      el('div', { class: 'erp-form' },
+        el('div', { class: 'field' }, el('label', { text: 'Description', for: 'erp-group-name' }),
+          el('input', { id: 'erp-group-name', value: selected ? selected.name : '',
+            maxlength: 64, placeholder: 'e.g. CUTS' }))),
+      el('div', { class: 'button-row' },
+        el('button', { type: 'button', class: 'btn btn-primary',
+          text: selected ? 'Save group' : 'Add product group', onclick: saveGroup }),
+        selected ? el('button', { type: 'button', class: 'btn btn-secondary',
+          text: 'New group', onclick: cancelGroupEdit }) : null
+      )
+    );
+    return card('Product groups', 'classify SKUs',
+      makeTable(['', 'Description', 'Products'], rows, 'compact'), form);
+  }
+
+  function startGroupEdit(group) {
+    state.selectedGroupId = group.id;
+    renderLabels();
+    var input = document.getElementById('erp-group-name');
+    if (input) { input.focus(); input.select(); }
+  }
+
+  function cancelGroupEdit() {
+    state.selectedGroupId = '';
+    renderLabels();
+  }
+
+  function saveGroup() {
+    var name = field('erp-group-name').trim();
+    if (!name) { toast('Enter a group description.', 'error'); return; }
+    if (state.selectedGroupId) {
+      restWrite('product_groups?id=eq.' + encodeURIComponent(state.selectedGroupId), 'PATCH',
+        { name: name }, 'Product group saved.', function () { state.selectedGroupId = ''; });
+    } else {
+      restWrite('product_groups', 'POST', { name: name }, 'Product group added.');
+    }
+  }
+
+  function deleteGroup(group) {
+    var count = state.products.filter(function (p) { return p.group_id === group.id; }).length;
+    var message = 'Delete group "' + group.name + '"?';
+    if (count) message += '\n\n' + count + ' product(s) use this group and will become unassigned.';
+    if (!window.confirm(message)) return;
+    if (state.selectedGroupId === group.id) state.selectedGroupId = '';
+    apiFetch(SUPABASE_URL + '/rest/v1/product_groups?id=eq.' + encodeURIComponent(group.id), {
+      method: 'DELETE', headers: { Prefer: 'return=minimal' }
+    }).then(function (res) { return readJson(res); }).then(function () {
+      toast('Product group deleted.', 'success');
+      return refreshAll();
+    }).catch(function (err) { toast('Delete failed: ' + err.message, 'error'); });
+  }
+
   // --------------------------------------------------------- ERP: labels tab
   function renderLabels() {
     if (!els.labelsBody) return;
+    var groupsCard = buildGroupsCard();
     if (!state.products.length) {
-      els.labelsBody.replaceChildren(card('No SKUs yet',
-        el('p', { class: 'muted' }, 'Apply the ERP migrations, then add a customer, label template, logo and product through the editor below.')));
+      els.labelsBody.replaceChildren(
+        card('No SKUs yet', null,
+          el('p', { class: 'muted' }, 'Apply the ERP migrations, then add a customer, label template, logo and product through the editor below.')),
+        groupsCard
+      );
       return;
     }
 
@@ -2780,6 +2873,7 @@
           el('strong', { text: p.sku || '—' }),
           p.name || '—',
           customer ? customer.name : '—',
+          groupNameFor(p),
           p.target_net_g != null ? Number(p.target_net_g).toFixed(0) + ' g' : '—',
           p.is_active ? 'Active' : 'Inactive',
           el('button', {
@@ -2793,6 +2887,9 @@
 
     var customers = state.products.map(function (p) { return embedded(p, 'customers'); })
       .filter(function (c, i, arr) { return c && arr.findIndex(function (x) { return x && x.name === c.name; }) === i; });
+    var groupOptions = state.productGroups.map(function (g) {
+      return { value: g.id, text: g.name };
+    });
     var templateOptions = state.labelTemplates.map(function (t) {
       return { value: t.id, text: t.name + ' v' + t.version + (t.is_approved ? ' (approved)' : '') };
     });
@@ -2809,6 +2906,12 @@
           var select = el('select', { id: 'erp-customer' });
           fillSelect(select, customers.map(function (c) { return { value: c.name, text: c.name }; }),
             selected ? (embedded(selected, 'customers') || {}).name : '', 'No customer');
+          return select;
+        })()),
+      el('div', { class: 'field' }, el('label', { text: 'Group', for: 'erp-group' }),
+        (function () {
+          var select = el('select', { id: 'erp-group' });
+          fillSelect(select, groupOptions, selected ? selected.group_id : '', 'No group');
           return select;
         })()),
       el('div', { class: 'field' }, el('label', { text: 'Species', for: 'erp-species' }),
@@ -2886,7 +2989,8 @@
 
     els.labelsBody.replaceChildren(
       card('Products (SKUs)', '(click Edit to load a product)',
-        makeTable(['SKU', 'Name', 'Customer', 'Target', 'Status', ''], listRows, 'compact')),
+        makeTable(['SKU', 'Name', 'Customer', 'Group', 'Target', 'Status', ''], listRows, 'compact')),
+      groupsCard,
       card('Edit product', selected ? selected.sku : 'New', productForm,
         el('div', { class: 'button-row' },
           el('button', { type: 'button', class: 'btn btn-primary', text: 'Save product', onclick: saveProduct }),
@@ -2916,6 +3020,7 @@
       sku: sku,
       name: name,
       customer_id: customerIdForName(field('erp-customer')),
+      group_id: field('erp-group') || null,
       species: field('erp-species') || null,
       description: field('erp-description').trim(),
       ingredients: field('erp-ingredients').trim(),

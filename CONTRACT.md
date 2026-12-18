@@ -389,9 +389,11 @@ deployment steps.
 
 Two staff tabs consume this data (manager login required for all writes):
 
-- **Labels** — lists SKUs and edits product master data (name, customer, species,
-  target/tolerance/tare, units per case, ingredients, assigned template, active
-  flag). ZPL templates are versioned: saving creates a new unapproved version
+- **Labels** — lists SKUs and edits product master data (name, customer, group,
+  species, target/tolerance/tare, units per case, ingredients, assigned
+  template, active flag). SKUs are classified into **product groups** (see
+  below); the tab also adds, renames and deletes groups. ZPL templates are
+  versioned: saving creates a new unapproved version
   and approval marks exactly one version approved per template name. Logos are
   stored as `^GF` snippets; the tab converts a PNG to a monochrome `^GF` graphic
   in the browser. Stations re-pull master data about every 10 seconds, so edits
@@ -404,3 +406,16 @@ Two staff tabs consume this data (manager login required for all writes):
 
 The `units_per_case` field is added by
 `supabase/migrations/20261223000000_add_erp_ui_fields.sql`.
+
+### Product groups
+
+`product_groups` (`id`, unique `name`, `created_at`) is the SKU classification
+list shown in the Labels tab. It mirrors the "Product Master → Groups" list in
+VistaTrac and is seeded with `CUTS`, `GROUND`, `MISC`, `ORGANS`, `PET TREATS`,
+`STOCK PARTS`, `TURKEY` and `WHOLE`. `products.group_id` references
+`product_groups(id)` with `on delete set null`: deleting a group unassigns its
+products, it never deletes them. The SKU form has a Group selector and the SKU
+table shows the assigned group. Reads use the same master-data policy as the
+other ERP tables (`can_read_cps()` or `is_cps_station()`); all group writes
+require `is_cps_manager()`. Added by
+`supabase/migrations/20261224000000_create_product_groups.sql`.

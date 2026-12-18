@@ -78,9 +78,34 @@ class ERPContractTests(unittest.TestCase):
 
     def test_assets_bumped(self):
         html = read("staff/index.html")
-        self.assertIn("app.js?v=60", html)
+        self.assertIn("app.js?v=61", html)
         self.assertIn("styles.css?v=46", html)
-        self.assertIn("v60", read("staff/sw.js"))
+        self.assertIn("v61", read("staff/sw.js"))
+
+    def test_product_groups_migration(self):
+        sql = read("supabase/migrations/20261224000000_create_product_groups.sql")
+        for token in (
+            "create table if not exists public.product_groups",
+            "add column if not exists group_id uuid",
+            "references public.product_groups(id) on delete set null",
+            "enable row level security",
+            "erp read master", "erp write master",
+            "('CUTS')", "('GROUND')", "('MISC')", "('ORGANS')",
+            "('PET TREATS')", "('STOCK PARTS')", "('TURKEY')", "('WHOLE')",
+        ):
+            self.assertIn(token, sql)
+
+    def test_labels_tab_classifies_products_into_groups(self):
+        app = read("staff/app.js")
+        for token in (
+            "productGroups: []", "selectedGroupId: ''",
+            "product_groups?select=id,name&order=name.asc",
+            "group_id,customers(name),product_groups(name)",
+            "buildGroupsCard", "groupNameFor", "saveGroup", "deleteGroup",
+            "id: 'erp-group'", "group_id: field('erp-group') || null",
+            "makeTable(['SKU', 'Name', 'Customer', 'Group', 'Target', 'Status', '']",
+        ):
+            self.assertIn(token, app)
 
     def test_agent_refreshes_master_data(self):
         self.assertIn("self.refresh_master()", self.agent)

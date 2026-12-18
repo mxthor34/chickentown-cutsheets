@@ -199,11 +199,13 @@ actually sends.
 
 ## 8. Weigh station / ERP core
 
-1. Apply `supabase/migrations/20261222000000_create_erp_core.sql` and then
-   `supabase/migrations/20261223000000_add_erp_ui_fields.sql` in the SQL editor
-   (both idempotent). They add the product, label, lot, run, station, weigh
-   event, ledger and audit tables, the `record_weigh_event` RPC, and the
-   `units_per_case` field used by the traceability report.
+1. Apply `supabase/migrations/20261222000000_create_erp_core.sql`, then
+   `supabase/migrations/20261223000000_add_erp_ui_fields.sql`, then
+   `supabase/migrations/20261224000000_create_product_groups.sql` in the SQL
+   editor (all idempotent). They add the product, label, lot, run, station,
+   weigh event, ledger and audit tables, the `record_weigh_event` RPC, the
+   `units_per_case` field used by the traceability report, and the seeded
+   product groups used to classify SKUs in the Labels tab.
 2. In Supabase Auth, create one dedicated user per physical station. In the
    `stations` table insert a row with a matching `code` and set `auth_user_id`
    to that user's UUID; record the scale model, NTEP certificate number and
@@ -228,8 +230,9 @@ actually sends.
 7. Optionally load starting SKUs, a logo and a starter label template from
    `supabase/seed/erp_seed.sql` (idempotent). Replace the placeholder logo in
    the Labels tab and confirm all target weights and tolerances with plant staff.
-8. In the staff dashboard, use **Labels** to edit SKUs, convert/paste a logo,
-   save a new template version and approve it. Use **Production & Trace** to
+8. In the staff dashboard, use **Labels** to add or rename product groups,
+   assign each SKU a group, edit SKUs, convert/paste a logo, save a new template
+   version and approve it. Use **Production & Trace** to
    filter by date/SKU/lot and review units, cases, total net weight and lot
    codes, then export CSV if needed.
 9. Before hardware arrives, run `python3 station/selftest.py` from `station/`
