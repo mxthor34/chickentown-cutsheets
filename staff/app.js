@@ -40,7 +40,17 @@
     tempReadings: [],     // temperature readings in the selected range
     tempDevices: [],      // registered Dragino probes
     tempRangeTouched: false, // true once staff customise the temperature date range
-    view: 'list'          // list | detail | edits | haccp | temp
+    products: [],         // ERP SKU master (with customer + template embedded)
+    labelTemplates: [],   // versioned ZPL templates
+    labelAssets: [],      // logo ^GF snippets
+    weighRows: [],        // weigh_trace rows for the current report filter
+    selectedProductId: '',// product open in the label editor
+    selectedTemplateId: '',// template open in the label editor
+    traceFrom: '',        // production report date filters (yyyy-mm-dd)
+    traceTo: '',
+    traceSku: '',
+    traceLot: '',
+    view: 'list'          // list | detail | edits | haccp | temp | labels | trace
   };
 
   // The sections of a cut sheet that staff track during the production week.
@@ -684,6 +694,12 @@
     state.tempReadings = [];
     state.tempDevices = [];
     state.tempRangeTouched = false;
+    state.products = [];
+    state.labelTemplates = [];
+    state.labelAssets = [];
+    state.weighRows = [];
+    state.selectedProductId = '';
+    state.selectedTemplateId = '';
     state.pendingBySubmission = new Map();
     state.selectedFarm = '';
     state.current = null;
@@ -791,6 +807,49 @@
       });
   }
 
+  // ERP reads tolerate a not-yet-applied migration the same way the checklist
+  // does: an empty state, not a failed refresh.
+  function fetchErpTable(path, onRows) {
+    return apiFetch(SUPABASE_URL + '/rest/v1/' + path).then(function (res) {
+      if (res.status === 400 || res.status === 404) { onRows([]); return null; }
+      return readJson(res).then(function (rows) {
+        if (!Array.isArray(rows)) throw new Error('Unexpected ERP response.');
+        onRows(rows);
+      });
+    }).catch(function () { onRows([]); return null; });
+  }
+
+  function fetchErpMaster() {
+    return Promise.all([
+      fetchErpTable(
+        'products?select=id,sku,name,customer_id,species,description,ingredients,' +
+        'target_net_g,tolerance_g,default_tare_g,units_per_case,label_template_id,is_active,' +
+        'customers(name),label_templates(id,name,zpl,version,is_approved,approved_by,approved_at)' +
+        '&order=sku.asc',
+        function (rows) { state.products = rows; }
+      ),
+      fetchErpTable(
+        'label_templates?select=*&order=name.asc,version.desc',
+        function (rows) { state.labelTemplates = rows; }
+      ),
+      fetchErpTable(
+        'label_assets?select=*&order=name.asc',
+        function (rows) { state.labelAssets = rows; }
+      )
+    ]);
+  }
+
+  function fetchWeighTrace() {
+    var params = ['select=*', 'order=weighed_at.desc', 'limit=5000'];
+    if (state.traceFrom) params.push('weighed_at=gte.' + encodeURIComponent(state.traceFrom + 'T00:00:00Z'));
+    if (state.traceTo) params.push('weighed_at=lte.' + encodeURIComponent(state.traceTo + 'T23:59:59Z'));
+    if (state.traceSku) params.push('sku=eq.' + encodeURIComponent(state.traceSku));
+    if (state.traceLot) params.push('lot_code=eq.' + encodeURIComponent(state.traceLot));
+    return fetchErpTable('weigh_trace?' + params.join('&'), function (rows) {
+      state.weighRows = rows;
+    });
+  }
+
   function refreshAll() {
     var jobs = [
       { run: fetchSubmissions, what: 'submissions', errorEl: els.listError },
@@ -798,7 +857,9 @@
       { run: fetchHaccpLogs, what: 'HACCP logs', errorEl: els.haccpError },
       { run: fetchTempDevices, what: 'temperature probes', errorEl: els.tempError },
       { run: fetchTempReadings, what: 'temperature readings', errorEl: els.tempError },
-      { run: fetchProgress, what: 'production checklists', errorEl: null }
+      { run: fetchProgress, what: 'production checklists', errorEl: null },
+      { run: fetchErpMaster, what: 'products and labels', errorEl: els.labelsError },
+      { run: fetchWeighTrace, what: 'production logs', errorEl: els.traceError }
     ];
     return Promise.allSettled(jobs.map(function (job) { return job.run(); })).then(function (results) {
       results.forEach(function (result, index) {
@@ -825,6 +886,8 @@
       if (state.view === 'edits') renderEdits();
       if (state.view === 'detail') renderDetail();
       if (state.view === 'temp') renderTemp();
+      if (state.view === 'labels') renderLabels();
+      if (state.view === 'trace') renderTrace();
     });
   }
 
@@ -2086,7 +2149,7 @@
   // ------------------------------------------------------------ views / nav
   function setView(view) {
     state.view = view;
-    ['list', 'detail', 'edits', 'haccp', 'temp'].forEach(function (name) {
+    ['list', 'detail', 'edits', 'haccp', 'temp', 'labels', 'trace'].forEach(function (name) {
       els['view-' + name].classList.toggle('hidden', name !== view);
       var tab = els['tab-' + name];
       var active = name === view;
@@ -2100,6 +2163,8 @@
     if (view === 'detail') renderDetail();
     if (view === 'haccp') renderHaccp();
     if (view === 'temp') renderTemp();
+    if (view === 'labels') renderLabels();
+    if (view === 'trace') renderTrace();
     window.scrollTo(0, 0);
   }
 
@@ -2652,6 +2717,414 @@
       .finally(function () { setDisabled(false); });
   }
 
+  // ------------------------------------------------------------ ERP: helpers
+  function embedded(row, key) {
+    var value = row && row[key];
+    if (Array.isArray(value)) return value[0] || null;
+    return value || null;
+  }
+  function erpProductById(id) {
+    return state.products.find(function (p) { return p.id === id; }) || null;
+  }
+  function templateFor(product) {
+    if (!product) return null;
+    var direct = embedded(product, 'label_templates');
+    if (direct && direct.id) return direct;
+    return state.labelTemplates.find(function (t) { return t.id === product.label_template_id; }) || null;
+  }
+  function field(id) {
+    var node = document.getElementById(id);
+    return node ? node.value : '';
+  }
+  function formatWeightLb(grams) {
+    return (num(grams) / 453.59237).toFixed(2) + ' lb';
+  }
+  function fillSelect(select, options, selected, blankText) {
+    var nodes = [el('option', { value: '', text: blankText })].concat(options.map(function (o) {
+      return el('option', { value: o.value, text: o.text });
+    }));
+    select.replaceChildren.apply(select, nodes);
+    select.value = selected || '';
+  }
+  function restWrite(path, method, body, success, done) {
+    apiFetch(SUPABASE_URL + '/rest/v1/' + path, {
+      method: method,
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(body)
+    }).then(function (res) { return readJson(res); }).then(function (rows) {
+      toast(success, 'success');
+      if (done && rows && rows[0]) done(rows[0]);
+      return refreshAll();
+    }).catch(function (err) { toast('Save failed: ' + err.message, 'error'); });
+  }
+
+  // --------------------------------------------------------- ERP: labels tab
+  function renderLabels() {
+    if (!els.labelsBody) return;
+    if (!state.products.length) {
+      els.labelsBody.replaceChildren(card('No SKUs yet',
+        el('p', { class: 'muted' }, 'Apply the ERP migrations, then add a customer, label template, logo and product through the editor below.')));
+      return;
+    }
+
+    var selected = erpProductById(state.selectedProductId) || state.products[0];
+    state.selectedProductId = selected ? selected.id : '';
+    var template = templateFor(selected);
+    if (!state.selectedTemplateId && template) state.selectedTemplateId = template.id;
+    var activeTemplate = state.labelTemplates.find(function (t) { return t.id === state.selectedTemplateId; }) || template;
+
+    var listRows = state.products.map(function (p) {
+      var customer = embedded(p, 'customers');
+      return {
+        cells: [
+          el('strong', { text: p.sku || '—' }),
+          p.name || '—',
+          customer ? customer.name : '—',
+          p.target_net_g != null ? Number(p.target_net_g).toFixed(0) + ' g' : '—',
+          p.is_active ? 'Active' : 'Inactive',
+          el('button', {
+            type: 'button', class: 'btn btn-small' + (p.id === selected.id ? ' btn-primary' : ''),
+            text: p.id === selected.id ? 'Editing' : 'Edit',
+            onclick: function () { state.selectedProductId = p.id; state.selectedTemplateId = ''; renderLabels(); }
+          })
+        ]
+      };
+    });
+
+    var customers = state.products.map(function (p) { return embedded(p, 'customers'); })
+      .filter(function (c, i, arr) { return c && arr.findIndex(function (x) { return x && x.name === c.name; }) === i; });
+    var templateOptions = state.labelTemplates.map(function (t) {
+      return { value: t.id, text: t.name + ' v' + t.version + (t.is_approved ? ' (approved)' : '') };
+    });
+    var assetOptions = state.labelAssets.map(function (a) { return { value: a.id, text: a.name }; });
+    var activeAsset = state.labelAssets.find(function (a) { return a.id === field('erp-logo-select'); }) || state.labelAssets[0];
+
+    var productForm = el('div', { class: 'erp-form' },
+      el('div', { class: 'field' }, el('label', { text: 'SKU', for: 'erp-sku' }),
+        el('input', { id: 'erp-sku', value: selected ? selected.sku : '', maxlength: 64 })),
+      el('div', { class: 'field' }, el('label', { text: 'Product name', for: 'erp-name' }),
+        el('input', { id: 'erp-name', value: selected ? selected.name : '', maxlength: 120 })),
+      el('div', { class: 'field' }, el('label', { text: 'Customer', for: 'erp-customer' }),
+        (function () {
+          var select = el('select', { id: 'erp-customer' });
+          fillSelect(select, customers.map(function (c) { return { value: c.name, text: c.name }; }),
+            selected ? (embedded(selected, 'customers') || {}).name : '', 'No customer');
+          return select;
+        })()),
+      el('div', { class: 'field' }, el('label', { text: 'Species', for: 'erp-species' }),
+        (function () {
+          var select = el('select', { id: 'erp-species' });
+          fillSelect(select, [{ value: 'broiler', text: 'Broiler' }, { value: 'turkey', text: 'Turkey' }],
+            selected ? selected.species : '', 'Either / none');
+          return select;
+        })()),
+      el('div', { class: 'field' }, el('label', { text: 'Target net weight (g)', for: 'erp-target' }),
+        el('input', { id: 'erp-target', type: 'number', step: '1', min: '1', value: selected ? selected.target_net_g : '1000' })),
+      el('div', { class: 'field' }, el('label', { text: 'Tolerance (g)', for: 'erp-tolerance' }),
+        el('input', { id: 'erp-tolerance', type: 'number', step: '1', min: '0', value: selected ? selected.tolerance_g : '50' })),
+      el('div', { class: 'field' }, el('label', { text: 'Tare (g)', for: 'erp-tare' }),
+        el('input', { id: 'erp-tare', type: 'number', step: '1', min: '0', value: selected ? selected.default_tare_g : '0' })),
+      el('div', { class: 'field' }, el('label', { text: 'Units per case', for: 'erp-case' }),
+        el('input', { id: 'erp-case', type: 'number', step: '1', min: '1', value: selected ? (selected.units_per_case || 1) : 1 })),
+      el('div', { class: 'field' }, el('label', { text: 'Label template', for: 'erp-template-select' }),
+        (function () {
+          var select = el('select', { id: 'erp-template-select' });
+          fillSelect(select, templateOptions, selected ? selected.label_template_id : '', 'No template');
+          return select;
+        })()),
+      el('div', { class: 'field full' }, el('label', { text: 'Description', for: 'erp-description' }),
+        el('input', { id: 'erp-description', value: selected ? selected.description : '', maxlength: 200 })),
+      el('div', { class: 'field full' }, el('label', { text: 'Ingredients', for: 'erp-ingredients' }),
+        el('input', { id: 'erp-ingredients', value: selected ? selected.ingredients : '', maxlength: 300 })),
+      el('label', { class: 'checkline', for: 'erp-active' },
+        el('input', { id: 'erp-active', type: 'checkbox', checked: !selected || !!selected.is_active }),
+        ' Active (station can weigh this SKU)')
+    );
+
+    var templateForm = el('div', { class: 'erp-form' },
+      el('div', { class: 'field' }, el('label', { text: 'Template', for: 'erp-template-name-select' }),
+        (function () {
+          var select = el('select', { id: 'erp-template-name-select' });
+          fillSelect(select, templateOptions, activeTemplate ? activeTemplate.id : '', 'New template');
+          return select;
+        })()),
+      el('div', { class: 'field' }, el('label', { text: 'Template name', for: 'erp-template-name' }),
+        el('input', { id: 'erp-template-name', value: activeTemplate ? activeTemplate.name : '', maxlength: 64,
+          placeholder: 'e.g. 1 lb retail label' })),
+      el('div', { class: 'field' }, el('label', { text: 'Current version', for: 'erp-template-version' }),
+        el('input', { id: 'erp-template-version', value: activeTemplate ? activeTemplate.version : '0', readonly: true })),
+      el('div', { class: 'field full' }, el('label', { text: 'ZPL template ({{NET_WEIGHT_DISPLAY}}, {{LOT_CODE}}, {{LOGO}} …)', for: 'erp-template-zpl' }),
+        el('textarea', { id: 'erp-template-zpl', rows: 12, class: 'mono' }, activeTemplate ? activeTemplate.zpl : '^XA\n^FO40,40^A0N,40,40^FH^FD{{PRODUCT_NAME}}^FS\n^FO40,120^A0N,60,60^FH^FDNET WT {{NET_WEIGHT_DISPLAY}}^FS\n^XZ')),
+      el('p', { class: 'fine-print' },
+        'Saving creates a new, unapproved version. Approve it before a station will print it.'),
+      el('div', { class: 'button-row' },
+        el('button', { type: 'button', class: 'btn btn-primary', text: 'Save new version', onclick: saveTemplateVersion }),
+        el('button', { type: 'button', class: 'btn btn-secondary', text: 'Approve selected version', onclick: approveTemplate })
+      )
+    );
+
+    var logoForm = el('div', { class: 'erp-form' },
+      el('div', { class: 'field' }, el('label', { text: 'Logo asset', for: 'erp-logo-select' }),
+        (function () {
+          var select = el('select', { id: 'erp-logo-select' });
+          fillSelect(select, assetOptions, activeAsset ? activeAsset.id : '', 'New logo');
+          return select;
+        })()),
+      el('div', { class: 'field' }, el('label', { text: 'Name', for: 'erp-logo-name' }),
+        el('input', { id: 'erp-logo-name', value: activeAsset ? activeAsset.name : 'DEFAULT', maxlength: 64 })),
+      el('div', { class: 'field' }, el('label', { text: 'Width (dots)', for: 'erp-logo-width' }),
+        el('input', { id: 'erp-logo-width', type: 'number', min: 16, max: 600, value: 240 })),
+      el('div', { class: 'field full' }, el('label', { text: 'ZPL ^GF snippet', for: 'erp-logo-snippet' }),
+        el('textarea', { id: 'erp-logo-snippet', rows: 5, class: 'mono' }, activeAsset ? activeAsset.zpl_snippet : '')),
+      el('div', { class: 'field full' }, el('label', { text: 'Convert a PNG to a ZPL graphic', for: 'erp-logo-file' }),
+        el('input', { id: 'erp-logo-file', type: 'file', accept: 'image/png' })),
+      el('div', { class: 'button-row' },
+        el('button', { type: 'button', class: 'btn btn-secondary', text: 'Convert PNG → ZPL', onclick: convertLogo }),
+        el('button', { type: 'button', class: 'btn btn-primary', text: 'Save logo', onclick: saveLogo })
+      )
+    );
+
+    els.labelsBody.replaceChildren(
+      card('Products (SKUs)', '(click Edit to load a product)',
+        makeTable(['SKU', 'Name', 'Customer', 'Target', 'Status', ''], listRows, 'compact')),
+      card('Edit product', selected ? selected.sku : 'New', productForm,
+        el('div', { class: 'button-row' },
+          el('button', { type: 'button', class: 'btn btn-primary', text: 'Save product', onclick: saveProduct }),
+          el('button', { type: 'button', class: 'btn btn-secondary', text: 'New product', onclick: function () {
+            state.selectedProductId = ''; state.selectedTemplateId = ''; renderLabels();
+          } }))),
+      card('Label templates', 'versioned ZPL', templateForm),
+      card('Logo assets', '^GF graphic snippets', logoForm)
+    );
+  }
+
+  function customerIdForName(name) {
+    var product = state.products.find(function (p) {
+      return ((embedded(p, 'customers') || {}).name || '') === name;
+    });
+    return product && product.customer_id ? product.customer_id : null;
+  }
+
+  function saveProduct() {
+    var sku = field('erp-sku').trim();
+    var name = field('erp-name').trim();
+    var target = num(field('erp-target'));
+    if (!sku || !name || target <= 0) { toast('SKU, name and a positive target weight are required.', 'error'); return; }
+    var tolerance = num(field('erp-tolerance'));
+    if (tolerance > target) { toast('Tolerance cannot exceed the target weight.', 'error'); return; }
+    var body = {
+      sku: sku,
+      name: name,
+      customer_id: customerIdForName(field('erp-customer')),
+      species: field('erp-species') || null,
+      description: field('erp-description').trim(),
+      ingredients: field('erp-ingredients').trim(),
+      target_net_g: target,
+      tolerance_g: tolerance,
+      default_tare_g: num(field('erp-tare')),
+      units_per_case: Math.max(1, Math.round(num(field('erp-case')) || 1)),
+      label_template_id: field('erp-template-select') || null,
+      is_active: document.getElementById('erp-active').checked
+    };
+    if (state.selectedProductId) {
+      restWrite('products?id=eq.' + encodeURIComponent(state.selectedProductId), 'PATCH', body,
+        'Product saved. Stations pick it up on their next refresh.');
+    } else {
+      restWrite('products', 'POST', body, 'Product created.',
+        function (row) { state.selectedProductId = row.id; });
+    }
+  }
+
+  function saveTemplateVersion() {
+    var name = field('erp-template-name').trim();
+    var zpl = field('erp-template-zpl');
+    if (!name || zpl.length < 20) { toast('Give the template a name and valid ZPL.', 'error'); return; }
+    var version = 1;
+    state.labelTemplates.forEach(function (t) {
+      if (t.name === name) version = Math.max(version, num(t.version) + 1);
+    });
+    restWrite('label_templates', 'POST', {
+      name: name, zpl: zpl, version: version, is_approved: false
+    }, 'Version ' + version + ' saved (unapproved).', function (row) {
+      state.selectedTemplateId = row.id;
+    });
+  }
+
+  function approveTemplate() {
+    var id = state.selectedTemplateId;
+    var template = state.labelTemplates.find(function (t) { return t.id === id; });
+    if (!template) { toast('Select a template version first.', 'error'); return; }
+    var body = { is_approved: true, approved_by: storeGet(EMAIL_KEY) || 'manager',
+      approved_at: new Date().toISOString() };
+    apiFetch(SUPABASE_URL + '/rest/v1/label_templates?id=eq.' + encodeURIComponent(id), {
+      method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(body)
+    }).then(function (res) { return readJson(res); }).then(function () {
+      return apiFetch(SUPABASE_URL + '/rest/v1/label_templates?name=eq.' + encodeURIComponent(template.name) +
+        '&id=neq.' + encodeURIComponent(id), {
+          method: 'PATCH', headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ is_approved: false })
+        });
+    }).then(function (res) { return readJson(res); }).then(function () {
+      toast('Template version approved. Stations pick it up on their next refresh.', 'success');
+      return refreshAll();
+    }).catch(function (err) { toast('Approval failed: ' + err.message, 'error'); });
+  }
+
+  function saveLogo() {
+    var name = field('erp-logo-name').trim();
+    var snippet = field('erp-logo-snippet').trim();
+    if (!name || !snippet) { toast('Logo name and ZPL snippet are required.', 'error'); return; }
+    var body = { name: name, kind: 'zpl_graphic', zpl_snippet: snippet, data_base64: null };
+    var id = field('erp-logo-select');
+    if (id) {
+      restWrite('label_assets?id=eq.' + encodeURIComponent(id), 'PATCH', body, 'Logo saved.');
+    } else {
+      restWrite('label_assets', 'POST', body, 'Logo created.');
+    }
+  }
+
+  function convertLogo() {
+    var input = document.getElementById('erp-logo-file');
+    var file = input && input.files && input.files[0];
+    if (!file) { toast('Choose a PNG file first.', 'error'); return; }
+    var width = Math.max(16, Math.min(600, Math.round(num(field('erp-logo-width')) || 240)));
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var height = Math.max(1, Math.round(img.height * width / img.width));
+        var canvas = document.createElement('canvas');
+        canvas.width = width; canvas.height = height;
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        var data = ctx.getImageData(0, 0, width, height).data;
+        var bytesPerRow = Math.ceil(width / 8);
+        var hex = '';
+        for (var y = 0; y < height; y++) {
+          var bits = '';
+          for (var x = 0; x < width; x++) {
+            var i = (y * width + x) * 4;
+            var lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            bits += lum < 128 ? '1' : '0';
+          }
+          while (bits.length % 8) bits += '0';
+          for (var b = 0; b < bits.length; b += 8) {
+            hex += ('0' + parseInt(bits.slice(b, b + 8), 2).toString(16)).slice(-2);
+          }
+        }
+        var snippet = '^GFA,' + (hex.length / 2) + ',' + bytesPerRow + ',' + height + ',' + hex + '^FS';
+        var target = document.getElementById('erp-logo-snippet');
+        if (target) target.value = snippet;
+        toast('Logo converted. Save it, then save a new label template version.', 'success');
+      };
+      img.onerror = function () { toast('Could not read that image.', 'error'); };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // ------------------------------------------------- ERP: production report
+  function traceRows() {
+    return state.weighRows.slice();
+  }
+  function traceDate(row) {
+    var parts = zonedParts(row.weighed_at);
+    return parts ? zonedDate(parts) : '—';
+  }
+  function casePack(sku) {
+    var product = state.products.find(function (p) { return p.sku === sku; });
+    return Math.max(1, Math.round(num(product && product.units_per_case) || 1));
+  }
+
+  function renderTrace() {
+    if (!els.traceBody) return;
+    var rows = traceRows();
+    if (!rows.length) {
+      els.traceSummary.replaceChildren();
+      els.traceBody.replaceChildren(card('No production logs',
+        el('p', { class: 'muted' }, 'No weigh events match these filters. Weigh events appear here after a station prints and logs a label.')));
+      return;
+    }
+
+    var totalUnits = rows.length;
+    var totalWeight = rows.reduce(function (sum, r) { return sum + num(r.net_g); }, 0);
+    var totalCases = rows.reduce(function (sum, r) { return sum + 1 / casePack(r.sku); }, 0);
+    els.traceSummary.replaceChildren(
+      el('div', { class: 'erp-summary' },
+        el('div', { class: 'stat' }, el('span', { class: 'stat-value', text: String(totalUnits) }),
+          el('span', { class: 'stat-label', text: 'Units' })),
+        el('div', { class: 'stat' }, el('span', { class: 'stat-value', text: totalCases.toFixed(2) }),
+          el('span', { class: 'stat-label', text: 'Cases' })),
+        el('div', { class: 'stat' }, el('span', { class: 'stat-value', text: formatWeightLb(totalWeight) }),
+          el('span', { class: 'stat-label', text: 'Total net weight' })),
+        el('div', { class: 'stat' }, el('span', { class: 'stat-value', text: new Set(rows.map(function (r) { return r.lot_code || '—'; })).size.toString() }),
+          el('span', { class: 'stat-label', text: 'Lot codes' }))
+      ));
+
+    var groups = {};
+    rows.forEach(function (r) {
+      var key = traceDate(r) + '|' + (r.sku || '—') + '|' + (r.lot_code || '—');
+      if (!groups[key]) groups[key] = { date: traceDate(r), sku: r.sku || '—',
+        name: r.product_name || '—', customer: r.customer_name || '—',
+        lot: r.lot_code || '—', run: r.run_code || '—', units: 0, weight: 0 };
+      groups[key].units += 1;
+      groups[key].weight += num(r.net_g);
+    });
+    var groupRows = Object.keys(groups).sort().map(function (key) {
+      var g = groups[key];
+      return {
+        cells: [g.date, g.sku + ' — ' + g.name, g.customer, g.lot, g.run,
+          String(g.units), (g.units / casePack(g.sku)).toFixed(2), formatWeightLb(g.weight)]
+      };
+    });
+
+    var detailRows = rows.slice(0, 1000).map(function (r) {
+      return { cells: [
+        formatTempTime(r.weighed_at, true), r.sku || '—', r.product_name || '—',
+        r.customer_name || '—', r.lot_code || '—', r.run_code || '—',
+        formatWeightLb(r.net_g), r.printed_barcode || '—', r.station_code || '—',
+        r.operator_initials || '—'
+      ] };
+    });
+
+    els.traceBody.replaceChildren(
+      card('By date / SKU / lot',
+        el('p', { class: 'muted' }, 'Cases use each SKU\'s units-per-case setting.'),
+        makeTable(['Date', 'SKU / product', 'Customer', 'Lot', 'Run', 'Units', 'Cases', 'Total weight'], groupRows, 'compact')),
+      card('Weigh events', rows.length + ' matching',
+        makeTable(['Time (ET)', 'SKU', 'Product', 'Customer', 'Lot', 'Run', 'Net weight', 'Barcode', 'Station', 'Operator'], detailRows, 'compact'))
+    );
+  }
+
+  function applyTraceFilters() {
+    state.traceFrom = field('trace-from');
+    state.traceTo = field('trace-to');
+    state.traceSku = field('trace-sku').trim();
+    state.traceLot = field('trace-lot').trim();
+    fetchWeighTrace().then(renderTrace).catch(function (err) {
+      toast('Report failed: ' + err.message, 'error');
+    });
+  }
+
+  function exportTraceCsv() {
+    var rows = traceRows();
+    if (!rows.length) { toast('Nothing to export for these filters.', 'error'); return; }
+    var header = ['weighed_at', 'sku', 'product', 'customer', 'lot_code', 'run_code',
+      'net_g', 'printed_barcode', 'station', 'operator'];
+    var lines = [header.join(',')].concat(rows.map(function (r) {
+      return [r.weighed_at, r.sku, r.product_name, r.customer_name, r.lot_code, r.run_code,
+        r.net_g, r.printed_barcode, r.station_code, r.operator_initials]
+        .map(function (v) { return '"' + str(v).replace(/"/g, '""') + '"'; }).join(',');
+    }));
+    var blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    var link = el('a', { href: URL.createObjectURL(blob),
+      download: 'production-trace-' + new Date().toISOString().slice(0, 10) + '.csv' });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    toast('CSV exported. Server-side audited exports can be added later.', 'success');
+  }
+
   // --------------------------------------------------------------- bootstrap
   function wireEvents() {
     els.loginForm.addEventListener('submit', function (event) {
@@ -2690,9 +3163,22 @@
     });
     els.detailBack.addEventListener('click', function () { setView('list'); });
 
-    ['tab-list', 'tab-detail', 'tab-edits', 'tab-haccp', 'tab-temp'].forEach(function (id) {
+    ['tab-list', 'tab-detail', 'tab-edits', 'tab-haccp', 'tab-temp',
+      'tab-labels', 'tab-trace'].forEach(function (id) {
       els[id].addEventListener('click', function () { setView(els[id].getAttribute('data-view')); });
     });
+
+    els.refreshLabels.addEventListener('click', function () { refreshAll().then(renderLabels); });
+    els.refreshTrace.addEventListener('click', function () { refreshAll().then(renderTrace); });
+    els.traceApply.addEventListener('click', applyTraceFilters);
+    els.traceClear.addEventListener('click', function () {
+      ['trace-from', 'trace-to', 'trace-sku', 'trace-lot'].forEach(function (id) {
+        var node = document.getElementById(id);
+        if (node) node.value = '';
+      });
+      applyTraceFilters();
+    });
+    els.traceExport.addEventListener('click', exportTraceCsv);
 
     els.period.addEventListener('change', function () {
       els.customRange.classList.toggle('hidden', els.period.value !== 'custom');
@@ -2794,7 +3280,21 @@
       tdMax1: document.getElementById('td-max-1'),
       tdMin2: document.getElementById('td-min-2'),
       tdMax2: document.getElementById('td-max-2'),
-      tdSubmit: document.getElementById('td-submit')
+      tdSubmit: document.getElementById('td-submit'),
+      'tab-labels': document.getElementById('tab-labels'),
+      'tab-trace': document.getElementById('tab-trace'),
+      'view-labels': document.getElementById('view-labels'),
+      'view-trace': document.getElementById('view-trace'),
+      labelsBody: document.getElementById('labels-body'),
+      labelsError: document.getElementById('labels-error'),
+      refreshLabels: document.getElementById('refresh-labels'),
+      traceBody: document.getElementById('trace-body'),
+      traceSummary: document.getElementById('trace-summary'),
+      traceError: document.getElementById('trace-error'),
+      refreshTrace: document.getElementById('refresh-trace'),
+      traceApply: document.getElementById('trace-apply'),
+      traceClear: document.getElementById('trace-clear'),
+      traceExport: document.getElementById('trace-export')
     };
     wireEvents();
 

@@ -362,6 +362,28 @@ textarea { font: inherit; }
 }
 .temp-device-form .btn { align-self: end; }
 
+/* ---------- ERP: labels and traceability ---------- */
+.erp-form {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: .75rem 1rem; align-items: end;
+}
+.erp-form .field.full { grid-column: 1 / -1; }
+.erp-form textarea, .mono {
+  width: 100%; padding: .55rem .6rem; border: 1px solid var(--line);
+  border-radius: 8px; background: #fff; color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .82rem;
+}
+.checkline { display: flex; gap: .5rem; align-items: center; margin: 0; font-weight: 500; }
+.checkline input { width: auto; }
+.button-row { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.erp-summary, .trace-summary { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
+.stat {
+  flex: 1 1 150px; background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: .75rem 1rem; box-shadow: var(--shadow);
+}
+.stat-value { display: block; font-size: 1.35rem; font-weight: 800; color: var(--green-700); }
+.stat-label { display: block; font-size: .8rem; color: var(--muted); }
+
 /* ---------- Responsive / print ---------- */
 @media (max-width: 1000px) {
   .detail-layout { grid-template-columns: 1fr; }

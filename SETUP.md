@@ -197,9 +197,51 @@ actually sends.
   `staff/index.html` and `CACHE_VERSION` in `staff/sw.js`.
 - After any change, verify with two consecutive runs of the health check.
 
+## 8. Weigh station / ERP core
+
+1. Apply `supabase/migrations/20261222000000_create_erp_core.sql` and then
+   `supabase/migrations/20261223000000_add_erp_ui_fields.sql` in the SQL editor
+   (both idempotent). They add the product, label, lot, run, station, weigh
+   event, ledger and audit tables, the `record_weigh_event` RPC, and the
+   `units_per_case` field used by the traceability report.
+2. In Supabase Auth, create one dedicated user per physical station. In the
+   `stations` table insert a row with a matching `code` and set `auth_user_id`
+   to that user's UUID; record the scale model, NTEP certificate number and
+   verification date.
+3. Deploy the write function. `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and
+   `SUPABASE_ANON_KEY` are default project secrets, so no extra secret is
+   needed. JWT verification must stay enabled (do not pass `--no-verify-jwt`):
+
+   ```bash
+   supabase functions deploy weigh-event
+   ```
+
+4. Add customers, an approved `label_templates` row and its `^GF` logo asset,
+   then products with target net weight, tolerance and tare. Only the manager
+   account can edit these; station accounts read them.
+5. Copy `station/config.example.json` to `station/config.json`, fill in the
+   Supabase URL/anon key, station credentials, printer IP and indicator serial
+   settings, then run `python3 agent.py --simulate samples.txt` from `station/`
+   to validate rendering and the offline path before connecting hardware.
+6. Confirm end to end: place a known test weight, check the printed label's net
+   weight, then verify the row in `weigh_events` and `stock_ledger`.
+7. Optionally load starting SKUs, a logo and a starter label template from
+   `supabase/seed/erp_seed.sql` (idempotent). Replace the placeholder logo in
+   the Labels tab and confirm all target weights and tolerances with plant staff.
+8. In the staff dashboard, use **Labels** to edit SKUs, convert/paste a logo,
+   save a new template version and approve it. Use **Production & Trace** to
+   filter by date/SKU/lot and review units, cases, total net weight and lot
+   codes, then export CSV if needed.
+9. Before hardware arrives, run `python3 station/selftest.py` from `station/`
+   to validate weighing, printing, logging, offline queueing and recovery with
+   mock services.
+
 ## Security notes
 
 - The anon key is public by design; RLS is the access boundary.
 - Client submissions cannot read other farms' data (no SELECT policy for anon).
 - Custom labels are toggled by the client but must be physically supplied by
   the farm; CPS bills per bag on the backend.
+- The service-role key belongs only in Supabase Edge Functions, never in the
+  browser or on the station PC. Station PCs authenticate with their own Auth
+  account and can only read master data and post through `weigh-event`.

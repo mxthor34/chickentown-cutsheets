@@ -14,16 +14,23 @@ Client phone (shared PWA link, self-entered farm name/phone)
 Dragino LoRaWAN probe → gateway → ChirpStack / TTN webhook
    → Supabase Edge Function (ingest-temp) → temp_readings + audit tables
    → Staff dashboard Temperature tab (same manager login)
+
+NTEP scale → local station agent (station/) → Zebra printer (ZPL)
+   → Supabase Edge Function (weigh-event) → weigh_events + stock_ledger
+   → Staff dashboard ERP tabs (products, labels, lots, inventory, traceability)
 ```
 
-There is no local bridge and no CSV archive. Supabase is the data store; git is
-the version control/backup.
+There is no local bridge for the client form and no CSV archive. Supabase is
+the data store; git is the version control/backup. The weigh station is the one
+local component: a Python agent sitting next to the scale and printer.
 
 - `web/` — client cut-sheet PWA (broiler/turkey switch, multi-select options)
 - `staff/` — staff dashboard (bird-flow view, farm/date/species filters,
   pending-edit approvals behind a manager login)
-- `supabase/migrations/` — tables, RLS policies, audit triggers, approve/reject and temperature RPCs
+- `supabase/migrations/` — tables, RLS policies, audit triggers, approve/reject and temperature RPCs, plus the ERP core migration
 - `supabase/functions/ingest-temp/` — webhook decoder that appends Dragino readings
+- `supabase/functions/weigh-event/` — verifies the station session and records weigh events through a service-role RPC
+- `station/` — local scale/printer agent, ZPL renderer and offline queue
 - `tests/` — contract and logic checks
 - `.github/workflows/deploy-pages.yml` — stages and deploys only the two apps (never SQL, tests or docs)
 
@@ -53,6 +60,13 @@ Both apps are served from the same GitHub Pages site:
 - [x] Temperature tab scaffold, schema/RPCs and ingest webhook (probes can be registered before purchase)
 - [x] Per-cut-sheet production checklist (right rail, list progress, encrypted weekly export)
 - [x] Dragino hardware purchased, webhook connected, and end-to-end uplink verified
+- [x] ERP core migration, weigh-event function and station agent drafted
+- [x] Staff Labels tab (SKUs, versioned ZPL templates, PNG → logo conversion)
+- [x] Staff Production & Trace tab (units, cases, weight, dates, lot codes, CSV)
+- [x] Hardware-free station selftest (mock Supabase + mock printer) passing
+- [x] Seed data for starting SKUs, logo and label template prepared
+- [x] ERP migrations applied, seed data loaded, station Auth account created, weigh-event function deployed
+- [ ] Industrial scale and Zebra printer sourced; station simulator validated
 
 See `CONTRACT.md` for exact field names and REST endpoints, and `SETUP.md`
 for deployment steps.

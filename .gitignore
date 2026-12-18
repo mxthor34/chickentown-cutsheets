@@ -4,6 +4,8 @@ __pycache__/
 .env.*
 web/config.js
 staff/config.js
+station/config.json
+station/queue.sqlite3
 .DS_Store
 *.log
 *.token

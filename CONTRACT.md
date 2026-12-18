@@ -313,3 +313,94 @@ and summarized as a progress bar on the submissions list.
 - Export: rows are included in the daily encrypted Supabase backup, and a
   weekly HTML log is written to
   `/media/veracrypt1/CPS Production Checklists/YYYY-Www/checklist-YYYY-Www.html`.
+
+## Weigh station / lightweight ERP contract
+
+The staff dashboard is being extended into a lightweight traceability and
+inventory platform. The scale and printer are attached to a local station
+agent; Supabase remains the single system of record.
+
+- Tables: `customers`, `products` (SKU master with target net weight, tolerance,
+  tare, ingredients and an approved label template), `label_templates`
+  (versioned ZPL text with an approval gate), `label_assets` (logo `^GF`
+  snippets), `lots`, `production_runs`, `stations` (NTEP certificate and
+  verification date), `weigh_events` (append-only), `stock_ledger`
+  (append-only), `erp_audit` (append-only), and the `weigh_trace` view.
+- `lots` and `production_runs` carry `cut_sheet_id` so a finished package can be
+  traced back to the original cut sheet, HACCP logs and temperature records for
+  the same date/process.
+- Station accounts authenticate with Supabase Auth. They may read master data
+  and their own station row, but cannot write any table directly. Managers may
+  edit products/templates/logos; anon has no access.
+- Read path: `GET /rest/v1/products?...`, `label_assets` and `stations`, using
+  the station bearer token. Master data is cached locally so the station keeps
+  printing if Supabase is unavailable.
+- Print path is local: the agent waits for a settled stable weight, renders the
+  approved ZPL template, injects the net weight and sends the label to the
+  printer on raw TCP port 9100. It refuses to print when the weight is outside
+  the SKU tolerance, when the template is unapproved, or when no settled weight
+  exists.
+- Write path: `POST /functions/v1/weigh-event` with the station bearer token.
+  The function verifies the session and calls `record_weigh_event` with the
+  service-role key. That RPC is the only way to create a weigh event; it also
+  writes the matching `production` row to `stock_ledger`. `event_id` is a
+  client-generated UUID v4 and makes retries idempotent.
+
+Weigh-event payload sent by the agent:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `event_id` | UUID v4 | Idempotency key; a retry returns the original event |
+| `station_code` | string | Must match an active station whose `auth_user_id` is the caller |
+| `product_sku` | string | Must match an active SKU |
+| `run_code`, `lot_code` | string | Optional production run and lot identities |
+| `operator_initials` | string | 1-20 characters |
+| `gross_g`, `tare_g`, `net_g` | number | Grams; `net_g` must equal gross minus tare within 1 g |
+| `stable` | boolean | Must be true; server rejects unstable weights |
+| `label_template_version` | integer | Must match the active approved template version |
+| `printed_barcode` | string | Barcode actually printed on the label |
+| `print_status` | `printed` / `failed` / `pending` | Print outcome |
+| `weighed_at` | ISO timestamp | When the weight settled |
+
+Server-side validation: active station + matching auth user, active product,
+approved template with a matching version, stable weight, net-weight agreement,
+tolerance check, and a sane weigh time. An out-of-tolerance attempt is written
+to `erp_audit` and returned as a rejection (not an exception) so the evidence
+survives.
+
+ZPL template placeholders (all dynamic text is `^FH`-escaped): `{{LOGO}}`,
+`{{PRODUCT_NAME}}`, `{{CUSTOMER_NAME}}`, `{{NET_WEIGHT_DISPLAY}}`, `{{LOT_CODE}}`,
+`{{RUN_CODE}}`, `{{PRODUCTION_DATE}}`, `{{PRINTED_BARCODE}}`,
+`{{ESTABLISHMENT_NO}}`.
+
+Local agent API (same machine as the scale/printer):
+
+- `GET /api/status` — current settled weight, stable flag, online state,
+  pending event count
+- `GET /api/products` — cached SKUs with target weight and tolerance
+- `POST /api/print` — a JSON body with `sku`, optional `lot_code`, `run_code`
+  and `operator_initials`
+
+Offline events are queued in SQLite by the agent and retried every 10 seconds;
+printing never blocks on the network. See `station/README.md` for hardware and
+deployment steps.
+
+### Staff dashboard tabs
+
+Two staff tabs consume this data (manager login required for all writes):
+
+- **Labels** — lists SKUs and edits product master data (name, customer, species,
+  target/tolerance/tare, units per case, ingredients, assigned template, active
+  flag). ZPL templates are versioned: saving creates a new unapproved version
+  and approval marks exactly one version approved per template name. Logos are
+  stored as `^GF` snippets; the tab converts a PNG to a monochrome `^GF` graphic
+  in the browser. Stations re-pull master data about every 10 seconds, so edits
+  reach them without a restart.
+- **Production & Trace** — reads `weigh_trace` with date/SKU/lot filters. Shows
+  units, cases (units ÷ the SKU's `units_per_case`), total net weight and lot
+  code count, then a grouped table by date + SKU + lot and a detail table of
+  weigh events. CSV export is built client-side; a hashed server-side export
+  audit is a future enhancement.
+
+The `units_per_case` field is added by
+`supabase/migrations/20261223000000_add_erp_ui_fields.sql`.

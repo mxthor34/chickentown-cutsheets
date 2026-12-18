@@ -7,7 +7,7 @@
   <meta name="description" content="Staff dashboard for cut sheets, HACCP logs and temperature monitoring.">
   <title>Chickentown Cutsheets — Staff</title>
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=45">
+  <link rel="stylesheet" href="./styles.css?v=46">
 </head>
 <body>
   <!--
@@ -61,6 +61,8 @@
       <button type="button" class="tab" id="tab-edits" data-view="edits">Pending edits <span id="edit-badge" class="badge hidden">0</span></button>
       <button type="button" class="tab" id="tab-haccp" data-view="haccp">HACCP</button>
       <button type="button" class="tab" id="tab-temp" data-view="temp">Temperature</button>
+      <button type="button" class="tab" id="tab-labels" data-view="labels">Labels</button>
+      <button type="button" class="tab" id="tab-trace" data-view="trace">Production &amp; Trace</button>
       <button type="button" class="tab hidden" id="tab-detail" data-view="detail">Cut sheet detail</button>
     </nav>
 
@@ -275,6 +277,45 @@
           <p id="temp-device-ok" class="notice notice-ok hidden" role="status"></p>
         </details>
       </section>
+
+      <!-- LABELS VIEW -->
+      <section id="view-labels" class="view hidden" aria-labelledby="labels-heading">
+        <div class="view-heading">
+          <div>
+            <h2 id="labels-heading">Labels &amp; products</h2>
+            <p class="muted">Edit SKUs, net-weight targets, ZPL templates and logos. Template versions must be approved before a station will print them.</p>
+          </div>
+          <button type="button" id="refresh-labels" class="btn btn-secondary">Refresh</button>
+        </div>
+        <div id="labels-error" class="notice notice-error hidden" role="alert"></div>
+        <div id="labels-body"></div>
+      </section>
+
+      <!-- PRODUCTION / TRACEABILITY VIEW -->
+      <section id="view-trace" class="view hidden" aria-labelledby="trace-heading">
+        <div class="view-heading">
+          <div>
+            <h2 id="trace-heading">Production &amp; traceability</h2>
+            <p class="muted">Weigh events grouped by date, SKU and lot code, with units, cases and total net weight.</p>
+          </div>
+          <button type="button" id="refresh-trace" class="btn btn-secondary">Refresh</button>
+        </div>
+        <div class="filters" role="group" aria-label="Production report filters">
+          <div class="field"><label for="trace-from">From</label><input id="trace-from" type="date"></div>
+          <div class="field"><label for="trace-to">To</label><input id="trace-to" type="date"></div>
+          <div class="field"><label for="trace-sku">SKU</label><input id="trace-sku" placeholder="All SKUs"></div>
+          <div class="field"><label for="trace-lot">Lot code</label><input id="trace-lot" placeholder="All lots"></div>
+          <button type="button" id="trace-apply" class="btn btn-primary">Apply</button>
+          <button type="button" id="trace-clear" class="btn btn-secondary">Clear</button>
+        </div>
+        <div id="trace-error" class="notice notice-error hidden" role="alert"></div>
+        <div id="trace-summary" class="trace-summary"></div>
+        <div id="trace-body"></div>
+        <div class="temp-actions">
+          <button type="button" id="trace-export" class="btn btn-secondary">Export CSV</button>
+          <span class="muted">Exports are built in the browser; a hashed server-side audit can be added later.</span>
+        </div>
+      </section>
     </main>
   </section>
 
@@ -287,6 +328,6 @@
   -->
   <script src="./config.example.js"></script>
   <script src="./config.js"></script>
-  <script src="./app.js?v=59"></script>
+  <script src="./app.js?v=60"></script>
 </body>
 </html>
