@@ -3,8 +3,8 @@
 ## 1. Push the repo
 
 ```bash
-cd /home/ham-been/chickentown-cutsheets
-git remote add origin https://github.com/<account>/chickentown-cutsheets.git
+cd /home/ham-been/chickentown-erp
+git remote add origin https://github.com/<account>/chickentown-erp.git
 git push -u origin main
 ```
 
@@ -84,8 +84,8 @@ Settings → Pages → Source: **GitHub Actions**. The workflow generates
 `config.js` for both apps from these secrets.
 
 URLs after deploy:
-- Client form: `https://<account>.github.io/chickentown-cutsheets/cut-sheet/`
-- Staff dashboard: `https://<account>.github.io/chickentown-cutsheets/staff/`
+- Client form: `https://<account>.github.io/chickentown-erp/cut-sheet/`
+- Staff dashboard: `https://<account>.github.io/chickentown-erp/staff/`
 
 ## 5. Pilot
 

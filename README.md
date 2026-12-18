@@ -1,4 +1,4 @@
-# Chickentown Cut Sheets
+# Chickentown ERP
 
 Client-facing cut-sheet form and staff dashboard for Chickentown Poultry Services.
 Completely separate from the RBF production pipeline and the existing CPS

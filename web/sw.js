@@ -1,5 +1,5 @@
 /*
- * Chickentown cut sheets — service worker.
+ * Chickentown ERP — client cut-sheet service worker.
  *
  * Precaches the app shell so the form works offline after the first visit.
  * Supabase/REST requests are on another origin and are never intercepted.
@@ -7,7 +7,7 @@
  * BUMP CACHE_VERSION whenever index.html, styles.css, app.js, the manifest,
  * or config.js changes, so returning visitors get the new shell.
  */
-var CACHE_PREFIX = 'chickentown-cutsheets-';
+var CACHE_PREFIX = 'chickentown-erp-';
 var CACHE_VERSION = CACHE_PREFIX + 'v28';
 
 // config.js is intentionally NOT precached or cached at runtime: it is injected

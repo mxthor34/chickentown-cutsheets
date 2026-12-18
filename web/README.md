@@ -1,4 +1,4 @@
-# Chickentown Cut Sheets — client PWA
+# Chickentown ERP — client cut-sheet PWA
 
 A static, no-build-step progressive web app for farms to submit cut sheets to
 Chickentown Processing (CPS). It is meant to be opened from a shared link; there

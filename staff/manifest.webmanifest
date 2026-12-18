@@ -1,5 +1,5 @@
 {
-  "name": "Chickentown Cutsheets — Staff Dashboard",
+  "name": "Chickentown ERP — Staff Dashboard",
   "short_name": "CT Cutsheets",
   "description": "Staff view of chickentown cut sheets, bird flow, and pending client edits.",
   "start_url": "./index.html",

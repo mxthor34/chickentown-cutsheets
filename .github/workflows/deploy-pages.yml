@@ -1,4 +1,4 @@
-name: Deploy Chickentown cut-sheet apps
+name: Deploy Chickentown ERP apps
 # Deploy both static apps when app files change.
 
 on:

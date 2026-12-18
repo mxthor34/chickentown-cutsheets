@@ -1,4 +1,4 @@
-# Chickentown cut-sheet staff dashboard
+# Chickentown ERP — staff dashboard
 
 A static, no-build-step dashboard for plant staff. It reads Supabase directly at
 runtime — there is no local generation step and no bridge service. It renders

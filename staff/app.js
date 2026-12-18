@@ -1,5 +1,5 @@
 /*
- * Chickentown cut-sheet staff dashboard
+ * Chickentown ERP staff dashboard
  * ---------------------------------------------------------------
  * Plain JS, no build step and no third-party libraries.
  *

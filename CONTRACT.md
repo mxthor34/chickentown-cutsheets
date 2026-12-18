@@ -1,4 +1,4 @@
-# Chickentown cut-sheet contract
+# Chickentown ERP cut-sheet contract
 
 Shared contract for the client PWA (`web/`), the staff dashboard (`staff/`), the
 Supabase schema, and tests. All submissions store their answers in one JSONB

@@ -1,5 +1,5 @@
 /*
- * Chickentown cut sheets — client application logic.
+ * Chickentown ERP — client cut-sheet form logic.
  *
  * Plain JavaScript, no framework, no build step. The REST shape and every
  * field name come from ../CONTRACT.md — keep the two in sync.
