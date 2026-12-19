@@ -385,6 +385,11 @@ Local agent API (same machine as the scale/printer):
 - `POST /api/print-case` — same body; prints the current case label early for a
   partial case and resets that case's counter. Rejected with 422 when no units
   have been weighed for that SKU/lot/run.
+- `POST /api/select-customer` — body with `customer` (name or producer code) and
+  `production_date` (`YYYY-MM-DD`). Sets the active production customer, derives
+  the lot code `YYDDD-<code>` exactly like the dashboard, registers the lot, and
+  switches the label logo to that customer's asset. Printing is blocked until a
+  customer is selected; switching customer starts a new lot for the same date.
 
 Offline events and case labels are queued in SQLite by the agent and retried
 every 10 seconds; printing never blocks on the network. See `station/README.md`
@@ -410,6 +415,21 @@ is marked "INTERNAL - NOT FOR CUSTOMER". The flag is managed in the Labels tab
 and does not change weigh-event or case-label logging. Added by
 `supabase/migrations/20261226000000_add_internal_labels.sql`.
 
+### Production customer and lot selection
+
+Customers are master data in the Labels tab: a name, a producer code and a
+`^GF` logo asset. Current codes: Maranatha Farms `101`, Pamplin Poultry `100`,
+Chicory Hill Farm `103`, Snyder Family Farm `104`. The station holds an active
+customer plus an operator-entered production date; it derives the lot code as
+`YYDDD-<code>` (same rule as `julianLot()` in the staff dashboard) and calls
+`ensure_station_lot()` so a matching `lots` row exists. Every subsequent unit
+and case label uses that lot automatically, with the customer name in
+`{{CUSTOMER_NAME}}` and the customer's graphic in `{{LOGO}}`. Switching customer
+changes the producer-code suffix while keeping the same date, so all SKUs
+packed under one lot trace together. `weigh_trace` reports the lot's customer,
+not a product-level one. Added by
+`supabase/migrations/20261227000000_production_customer_selection.sql`.
+
 ### Target weights and normal variation
 
 Tolerances are symmetric around `target_net_g`, and the schema requires
@@ -432,10 +452,12 @@ edits in the Labels tab reach it without a restart.
 
 Two staff tabs consume this data (manager login required for all writes):
 
-- **Labels** — lists SKUs and edits product master data (name, customer, group,
-  species, target/tolerance/tare, units per case, ingredients, assigned
-  template, active flag). SKUs are classified into **product groups** (see
-  below); the tab also adds, renames and deletes groups. ZPL templates are
+- **Labels** — lists SKUs and edits product master data (name, group, species,
+  target/tolerance/tare, units per case, ingredients, assigned template, active
+  flag). Products are customer-free; the customer belongs to the production
+  run (see below). SKUs are classified into **product groups** (see below);
+  the tab also adds, renames and deletes groups and manages customers with
+  their producer codes and logos. ZPL templates are
   versioned and typed (`retail` per unit, `case` per finished case, `internal`
   for non-customer SKUs): saving
   creates a new unapproved version and approval marks exactly one version

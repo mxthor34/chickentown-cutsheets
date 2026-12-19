@@ -48,6 +48,9 @@ Both apps are served from the same GitHub Pages site:
 - The weigh station prints one retail label per unit and one case label per
   finished case (auto at `units_per_case`, or manual for a partial case). Case
   labels are logged append-only in `case_labels`.
+- Staff select the active customer and production date at the station. Labels
+  auto-populate the `YYDDD-<producer code>` lot and that customer's logo, so
+  everything packed under one lot traces to the same customer.
 
 ## Status
 
@@ -68,6 +71,7 @@ Both apps are served from the same GitHub Pages site:
 - [x] Product groups in the Labels tab (VistaTrac-style SKU classification)
 - [x] Retail + case labels (shared case template, auto at case pack, manual partial)
 - [x] Internal labels for non-customer SKUs (shared internal template, product flag)
+- [x] Station customer selection with auto lot code and customer-specific logos
 - [x] Staff Production & Trace tab (units, cases, weight, dates, lot codes, CSV)
 - [x] Hardware-free station selftest (mock Supabase + mock printer) passing
 - [x] Seed data for starting SKUs, logo and label template prepared

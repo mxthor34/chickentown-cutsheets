@@ -36,7 +36,8 @@ PRODUCT_QUERY = (
     "label_templates(id,name,zpl,version,is_approved,kind),customers(name)"
     "&is_active=eq.true"
 )
-ASSET_QUERY = "select=name,kind,zpl_snippet"
+ASSET_QUERY = "select=id,name,kind,zpl_snippet"
+CUSTOMER_QUERY = "select=id,name,code,logo_asset_id&active=eq.true"
 CASE_TEMPLATE_QUERY = (
     "select=id,name,zpl,version,is_approved,kind"
     "&kind=eq.case&is_approved=eq.true&order=version.desc&limit=1"
@@ -48,6 +49,13 @@ def utc_now():
     return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
+def julian_lot(date_text, producer_code):
+    """Production date + producer code -> YYDDD-<code>, same as the dashboard."""
+    day = datetime.strptime(date_text, "%Y-%m-%d")
+    base = "%02d%03d" % (day.year % 100, day.timetuple().tm_yday)
+    return base + ("-" + producer_code if producer_code else "")
+
+
 class StationApp:
     def __init__(self, cfg, simulate=None):
         self.cfg = cfg
@@ -56,8 +64,18 @@ class StationApp:
         self.token = None
         self.products = {}
         self.assets = {}
+        self.assets_by_id = {}
+        self.customers = {}
         self.case_template = {}
         self.station_id = ''
+        self.current_customer = ''
+        self.production_date = ''
+        self.current_lot_code = ''
+        session = self.queue.get_cache("production_session")
+        if session:
+            self.current_customer = session.get("customer", "")
+            self.production_date = session.get("production_date", "")
+            self.current_lot_code = session.get("lot_code", "")
         self.lock = threading.Lock()
         self.stop = threading.Event()
         self.tracker = StableWeightTracker(
@@ -76,6 +94,9 @@ class StationApp:
             "pending_cases": self.queue.pending_case_count(),
             "last_error": "",
             "products": [],
+            "current_customer": self.current_customer,
+            "production_date": self.production_date,
+            "lot_code": self.current_lot_code,
         }
         self.simulate = simulate
 
@@ -94,7 +115,7 @@ class StationApp:
             if cached:
                 self._install_master(
                     cached["products"], cached["assets"], cached.get("stations", []),
-                    cached.get("case_templates", [])
+                    cached.get("case_templates", []), cached.get("customers", [])
                 )
                 self.state["online"] = False
                 self.state["last_error"] = "Offline; using cached product data"
@@ -107,10 +128,13 @@ class StationApp:
             case_templates = self.client.get(
                 "label_templates", CASE_TEMPLATE_QUERY, self.token
             )
-            self._install_master(products, assets, stations, case_templates)
+            customers = self.client.get("customers", CUSTOMER_QUERY, self.token)
+            self._install_master(
+                products, assets, stations, case_templates, customers
+            )
             self.queue.set_cache("master", {
                 "products": products, "assets": assets, "stations": stations,
-                "case_templates": case_templates
+                "case_templates": case_templates, "customers": customers
             })
             self.state["online"] = True
             self.state["last_error"] = ""
@@ -120,13 +144,21 @@ class StationApp:
                 raise
             self._install_master(
                 cached["products"], cached["assets"], cached.get("stations", []),
-                cached.get("case_templates", [])
+                cached.get("case_templates", []), cached.get("customers", [])
             )
             self.state["online"] = False
             self.state["last_error"] = "Offline; using cached product data: " + str(exc)
 
-    def _install_master(self, products, assets, stations, case_templates=None):
+    def _install_master(self, products, assets, stations, case_templates=None,
+                        customers=None):
         self.assets = {a["name"]: a.get("zpl_snippet", "") for a in assets}
+        self.assets_by_id = {a["id"]: a.get("zpl_snippet", "") for a in assets
+                             if a.get("id")}
+        self.customers = {
+            c["name"]: {"code": c.get("code", ""),
+                        "logo_asset_id": c.get("logo_asset_id", "")}
+            for c in customers or []
+        }
         case_rows = case_templates or []
         self.case_template = case_rows[0] if case_rows else {}
         parsed = {}
@@ -220,6 +252,55 @@ class StationApp:
             stem, datetime.now(UTC).strftime("%Y%m%d%H%M%S"), uuid.uuid4().hex[:4].upper()
         )
 
+    # -- production customer -------------------------------------------
+    def current_logo(self):
+        customer = self.customers.get(self.current_customer)
+        if customer:
+            snippet = self.assets_by_id.get(customer.get("logo_asset_id"), "")
+            if snippet:
+                return snippet
+        return self.assets.get("DEFAULT", "")
+
+    def select_customer(self, customer, production_date):
+        """Choose the customer for this production run; sets the lot code."""
+        chosen = None
+        needle = str(customer or "").strip().lower()
+        for name, details in self.customers.items():
+            if name.lower() == needle or details.get("code", "") == needle:
+                chosen = (name, details)
+                break
+        if not chosen:
+            return {"ok": False, "error": "Unknown customer: " + str(customer)}
+        try:
+            datetime.strptime(str(production_date), "%Y-%m-%d")
+        except ValueError:
+            return {"ok": False, "error": "Production date must be YYYY-MM-DD"}
+        name, details = chosen
+        lot_code = julian_lot(production_date, details.get("code", ""))
+        registered = True
+        if self.token:
+            try:
+                self.client.rpc("ensure_station_lot", {
+                    "p_lot_code": lot_code,
+                    "p_customer_name": name,
+                    "p_production_date": production_date,
+                }, self.token)
+            except (ApiError, OSError):
+                registered = False
+        self.current_customer = name
+        self.production_date = str(production_date)
+        self.current_lot_code = lot_code
+        self.queue.set_cache("production_session", {
+            "customer": name, "production_date": self.production_date,
+            "lot_code": lot_code,
+        })
+        with self.lock:
+            self.state["current_customer"] = name
+            self.state["production_date"] = self.production_date
+            self.state["lot_code"] = lot_code
+        return {"ok": True, "customer": name, "code": details.get("code", ""),
+                "lot_code": lot_code, "registered": registered}
+
     def do_print(self, sku, run_code="", lot_code="", operator_initials=""):
         product = self.products.get(sku)
         if not product:
@@ -228,6 +309,10 @@ class StationApp:
             return {"ok": False, "error": "The label template for this SKU is not approved"}
         if not product["template_zpl"]:
             return {"ok": False, "error": "No cached label template for this SKU"}
+
+        lot_code = str(lot_code or "").strip() or self.current_lot_code
+        if not lot_code:
+            return {"ok": False, "error": "Select a customer and production date first"}
 
         gross_g = self.settled_weight()
         if gross_g is None:
@@ -249,9 +334,9 @@ class StationApp:
 
         barcode = self.build_barcode(lot_code, run_code)
         fields = {
-            "LOGO": self.assets.get("DEFAULT", ""),
+            "LOGO": self.current_logo(),
             "PRODUCT_NAME": product["name"],
-            "CUSTOMER_NAME": product["customer_name"],
+            "CUSTOMER_NAME": self.current_customer,
             "NET_WEIGHT_DISPLAY": self.display_weight(net_g),
             "LOT_CODE": lot_code,
             "RUN_CODE": run_code,
@@ -277,6 +362,8 @@ class StationApp:
             "product_sku": sku,
             "run_code": run_code,
             "lot_code": lot_code,
+            "customer_name": self.current_customer,
+            "production_date": self.production_date,
             "operator_initials": operator_initials or self.cfg["operator_initials"],
             "gross_g": gross_g,
             "tare_g": tare_g,
@@ -348,9 +435,9 @@ class StationApp:
             return {"ok": False, "error": "The case label template is not approved"}
         barcode = self.build_barcode("CASE-" + (lot_code or run_code or product["sku"]), run_code)
         fields = {
-            "LOGO": self.assets.get("DEFAULT", ""),
+            "LOGO": self.current_logo(),
             "PRODUCT_NAME": product["name"],
-            "CUSTOMER_NAME": product["customer_name"],
+            "CUSTOMER_NAME": self.current_customer,
             "UNIT_COUNT": str(state["unit_count"]),
             "TOTAL_NET_WEIGHT_DISPLAY": self.display_weight(state["total_net_g"]),
             "LOT_CODE": lot_code,
@@ -417,7 +504,15 @@ class StationApp:
             return
         for entry in self.queue.events(limit=50):
             try:
-                self.client.weigh_event(entry["payload"], self.token)
+                payload = entry["payload"]
+                if payload.get("customer_name") and payload.get("production_date") \
+                        and payload.get("lot_code"):
+                    self.client.rpc("ensure_station_lot", {
+                        "p_lot_code": payload["lot_code"],
+                        "p_customer_name": payload["customer_name"],
+                        "p_production_date": payload["production_date"],
+                    }, self.token)
+                self.client.weigh_event(payload, self.token)
                 self.queue.ack(entry["id"])
             except ApiError as exc:
                 if exc.status in (401, 403):
@@ -481,13 +576,13 @@ class Handler(BaseHTTPRequestHandler):
         elif path in ("/", "/index.html"):
             self._send(200, {"ui": "weigh-station", "endpoints": [
                 "GET /api/status", "GET /api/products", "POST /api/print",
-                "POST /api/print-case"]})
+                "POST /api/print-case", "POST /api/select-customer"]})
         else:
             self._send(404, {"error": "Not found"})
 
     def do_POST(self):
         path = self.path.split("?", 1)[0]
-        if path not in ("/api/print", "/api/print-case"):
+        if path not in ("/api/print", "/api/print-case", "/api/select-customer"):
             self._send(404, {"error": "Not found"})
             return
         try:
@@ -496,13 +591,20 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, TypeError):
             self._send(400, {"error": "Invalid JSON body"})
             return
-        args = dict(
-            sku=str(body.get("sku", "")),
-            run_code=str(body.get("run_code", "")),
-            lot_code=str(body.get("lot_code", "")),
-            operator_initials=str(body.get("operator_initials", "")),
-        )
-        result = APP.print_case(**args) if path == "/api/print-case" else APP.do_print(**args)
+        if path == "/api/select-customer":
+            result = APP.select_customer(
+                customer=str(body.get("customer", "")),
+                production_date=str(body.get("production_date", "")),
+            )
+        else:
+            args = dict(
+                sku=str(body.get("sku", "")),
+                run_code=str(body.get("run_code", "")),
+                lot_code=str(body.get("lot_code", "")),
+                operator_initials=str(body.get("operator_initials", "")),
+            )
+            result = (APP.print_case(**args) if path == "/api/print-case"
+                      else APP.do_print(**args))
         self._send(200 if result.get("ok") else 422, result)
 
 

@@ -70,6 +70,7 @@ TEMPLATE_ZPL = """^XA
 ^MMT
 {{LOGO}}
 ^FO40,150^A0N,45,45^FH^FD{{PRODUCT_NAME}}^FS
+^FO40,200^A0N,28,28^FH^FD{{CUSTOMER_NAME}}^FS
 ^FO40,265^A0N,60,60^FH^FDNET WT {{NET_WEIGHT_DISPLAY}}^FS
 ^FO40,355^A0N,28,28^FH^FDLOT {{LOT_CODE}}^FS
 ^FO40,650^A0N,25,25^FH^FDEST. {{ESTABLISHMENT_NO}}^FS
@@ -96,8 +97,18 @@ PRODUCTS = [{
                         "zpl": INTERNAL_TEMPLATE_ZPL, "version": 1,
                         "is_approved": True, "kind": "internal"},
 }]
-ASSETS = [{"id": "66666666-6666-4666-8666-666666666666", "name": "DEFAULT",
-           "kind": "zpl_graphic", "zpl_snippet": "^GFA,1,1,1,00^FS"}]
+CUSTOMER_LOGO_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+CUSTOMER_LOGO_SNIPPET = "^GFA,4,1,1,A55A^FS"
+ASSETS = [
+    {"id": "66666666-6666-4666-8666-666666666666", "name": "DEFAULT",
+     "kind": "zpl_graphic", "zpl_snippet": "^GFA,1,1,1,00^FS"},
+    {"id": CUSTOMER_LOGO_ID, "name": "MARANATHA", "kind": "zpl_graphic",
+     "zpl_snippet": CUSTOMER_LOGO_SNIPPET},
+]
+CUSTOMERS = [{
+    "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "name": "Maranatha Farms",
+    "code": "101", "logo_asset_id": CUSTOMER_LOGO_ID,
+}]
 STATIONS = [{"id": STATION_ID, "code": "SCALE-01", "label": "Weigh station 1",
              "active": True, "auth_user_id": USER_ID, "ntep_cert_no": "TEST",
              "last_verified_on": "2026-12-17"}]
@@ -125,6 +136,8 @@ class MockHandler(BaseHTTPRequestHandler):
             self._send(200, ASSETS)
         elif path == "/rest/v1/label_templates":
             self._send(200, CASE_TEMPLATES)
+        elif path == "/rest/v1/customers":
+            self._send(200, CUSTOMERS)
         elif path == "/rest/v1/stations":
             self._send(200, STATIONS)
         else:
@@ -146,6 +159,8 @@ class MockHandler(BaseHTTPRequestHandler):
             self._send(200, {"ok": True, "result": {
                 "id": payload.get("event_id"), "net_g": payload.get("net_g"),
                 "duplicate": False}})
+        elif path == "/rest/v1/rpc/ensure_station_lot":
+            self._send(200, {"lot_code": json.loads(raw).get("p_lot_code")})
         elif path == "/rest/v1/case_labels":
             try:
                 payload = json.loads(raw)
@@ -283,6 +298,12 @@ def main():
         wait_for(lambda: _ok(status_url), 10, "agent did not start")
         print("PASS  agent started and cached SKUs")
 
+        status, chosen = http_post(
+            "http://127.0.0.1:%d/api/select-customer" % agent_port,
+            {"customer": "Maranatha Farms", "production_date": "2026-12-19"})
+        assert status == 200 and chosen.get("lot_code") == "26353-101", chosen
+        print("PASS  customer selection produced YYDDD-producer lot code")
+
         print_url = "http://127.0.0.1:%d/api/print" % agent_port
         body = {"sku": "WHOLE-BROILER", "lot_code": "62401",
                 "run_code": "R1", "operator_initials": "AB"}
@@ -309,6 +330,8 @@ def main():
         assert "NET WT 2.72 LB" in zpl, "net weight missing from label: " + zpl[:200]
         assert "Whole broiler" in zpl
         assert "62401" in zpl
+        assert "Maranatha Farms" in zpl, zpl[:200]
+        assert CUSTOMER_LOGO_SNIPPET in zpl, zpl[:200]
         assert "VA-0123" in zpl
         print("PASS  settled weight 1234 g rendered as 2.72 LB on the label")
 
@@ -334,7 +357,7 @@ def main():
         def print_internal():
             try:
                 status, result = http_post(print_url, {
-                    "sku": "DEBONED-DRUMSTICK", "lot_code": "62401", "run_code": "R1"})
+                    "sku": "DEBONED-DRUMSTICK", "run_code": "R1"})
                 STATE["last_internal"] = (status, result)
                 return status == 200 and result.get("logged")
             except (URLError, OSError):
@@ -346,7 +369,8 @@ def main():
         internal_zpl = STATE["zpl_streams"][2].decode("utf-8", "replace")
         assert "INTERNAL - NOT FOR CUSTOMER" in internal_zpl, internal_zpl[:200]
         assert "Maranatha Farms" not in internal_zpl, internal_zpl[:200]
-        print("PASS  internal SKU used the internal label without customer details")
+        assert STATE["events"][-1]["lot_code"] == "26353-101", STATE["events"][-1]
+        print("PASS  internal SKU used the internal label and auto lot code")
 
         # --- manual partial case -----------------------------------------
         status, case_result = http_post(

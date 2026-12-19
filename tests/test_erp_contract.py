@@ -87,6 +87,27 @@ class ERPContractTests(unittest.TestCase):
         ):
             self.assertIn(token, sql)
 
+    def test_production_customer_selection_wiring(self):
+        sql = read("supabase/migrations/20261227000000_production_customer_selection.sql")
+        for token in (
+            "logo_asset_id", "'Chicory Hill Farm'", "'Snyder Family Farm'",
+            "public.ensure_station_lot", "STATION_NOT_AUTHORIZED",
+            "left join public.customers c on c.id = l.customer_id",
+        ):
+            self.assertIn(token, sql)
+        agent = read("station/agent.py")
+        for token in (
+            "CUSTOMER_QUERY", "def julian_lot", "def select_customer",
+            "/api/select-customer", "def current_logo", "ensure_station_lot",
+        ):
+            self.assertIn(token, agent)
+        app = read("staff/app.js")
+        for token in (
+            "customers: []", "erp-customer-name", "erp-customer-code",
+            "function producerCode", "Customers', 'producer codes and logos",
+        ):
+            self.assertIn(token, app)
+
     def test_internal_label_migration_and_wiring(self):
         sql = read("supabase/migrations/20261226000000_add_internal_labels.sql")
         for token in (
@@ -121,9 +142,9 @@ class ERPContractTests(unittest.TestCase):
 
     def test_assets_bumped(self):
         html = read("staff/index.html")
-        self.assertIn("app.js?v=63", html)
+        self.assertIn("app.js?v=64", html)
         self.assertIn("styles.css?v=46", html)
-        self.assertIn("v63", read("staff/sw.js"))
+        self.assertIn("v64", read("staff/sw.js"))
 
     def test_product_groups_migration(self):
         sql = read("supabase/migrations/20261224000000_create_product_groups.sql")
@@ -143,10 +164,10 @@ class ERPContractTests(unittest.TestCase):
         for token in (
             "productGroups: []", "selectedGroupId: ''",
             "product_groups?select=id,name&order=name.asc",
-            "group_id,customers(name),product_groups(name)",
+            "group_id,product_groups(name)",
             "buildGroupsCard", "groupNameFor", "saveGroup", "deleteGroup",
             "id: 'erp-group'", "group_id: field('erp-group') || null",
-            "makeTable(['SKU', 'Name', 'Customer', 'Group', 'Target', 'Status', 'Label', '']",
+            "makeTable(['SKU', 'Name', 'Group', 'Target', 'Status', 'Label', '']",
         ):
             self.assertIn(token, app)
 

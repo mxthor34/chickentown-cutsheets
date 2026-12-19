@@ -10,7 +10,7 @@
 'use strict';
 
 var CACHE_PREFIX = 'rbf-staff-shell-';
-var CACHE_VERSION = CACHE_PREFIX + 'v63';
+var CACHE_VERSION = CACHE_PREFIX + 'v64';
 var APP_SHELL = [
   './',
   './index.html',

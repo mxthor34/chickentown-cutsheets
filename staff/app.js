@@ -40,8 +40,9 @@
     tempReadings: [],     // temperature readings in the selected range
     tempDevices: [],      // registered Dragino probes
     tempRangeTouched: false, // true once staff customise the temperature date range
-    products: [],         // ERP SKU master (with customer + template embedded)
+    products: [],         // ERP SKU master (with template embedded)
     productGroups: [],    // product classification groups (VistaTrac-style)
+    customers: [],        // production customers: producer code + logo asset
     labelTemplates: [],   // versioned ZPL templates
     labelAssets: [],      // logo ^GF snippets
     weighRows: [],        // weigh_trace rows for the current report filter
@@ -511,6 +512,14 @@
 
   // Slaughter date -> processing lot code in YYDDD form (2026-12-07 -> 26341),
   // with the producer code appended when the farm has one.
+  function producerCode(farmName) {
+    var name = str(farmName).trim().toLowerCase();
+    var match = state.customers.find(function (c) {
+      return str(c.name).trim().toLowerCase() === name;
+    });
+    return match ? match.code : PRODUCER_CODES[name];
+  }
+
   function julianLot(dateText, farmName) {
     var parts = str(dateText).split('-');
     if (parts.length !== 3) return '—';
@@ -523,7 +532,7 @@
         parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) return '—';
     var dayOfYear = Math.floor((utc - Date.UTC(year, 0, 0)) / 86400000);
     var base = String(year % 100).padStart(2, '0') + String(dayOfYear).padStart(3, '0');
-    var code = PRODUCER_CODES[str(farmName).trim().toLowerCase()];
+    var code = producerCode(farmName);
     return code ? base + '-' + code : base;
   }
   function hasOwn(obj, key) {
@@ -824,12 +833,16 @@
   function fetchErpMaster() {
     return Promise.all([
       fetchErpTable(
-        'products?select=id,sku,name,customer_id,species,description,ingredients,' +
+        'products?select=id,sku,name,species,description,ingredients,' +
         'target_net_g,tolerance_g,default_tare_g,units_per_case,label_template_id,is_active,' +
-        'group_id,customers(name),product_groups(name),' +
+        'group_id,product_groups(name),' +
         'label_templates(id,name,zpl,version,is_approved,approved_by,approved_at)' +
         '&order=sku.asc',
         function (rows) { state.products = rows; }
+      ),
+      fetchErpTable(
+        'customers?select=id,name,code,logo_asset_id&order=name.asc',
+        function (rows) { state.customers = rows; }
       ),
       fetchErpTable(
         'product_groups?select=id,name&order=name.asc',
@@ -2833,6 +2846,14 @@
     }
   }
 
+  function saveCustomer() {
+    var name = field('erp-customer-name').trim();
+    var code = field('erp-customer-code').trim();
+    if (!name || !code) { toast('Customer name and producer code are required.', 'error'); return; }
+    restWrite('customers', 'POST', { name: name, code: code, active: true },
+      'Customer added.');
+  }
+
   function deleteGroup(group) {
     var count = state.products.filter(function (p) { return p.group_id === group.id; }).length;
     var message = 'Delete group "' + group.name + '"?';
@@ -2867,12 +2888,10 @@
     var activeTemplate = state.labelTemplates.find(function (t) { return t.id === state.selectedTemplateId; }) || template;
 
     var listRows = state.products.map(function (p) {
-      var customer = embedded(p, 'customers');
       return {
         cells: [
           el('strong', { text: p.sku || '—' }),
           p.name || '—',
-          customer ? customer.name : '—',
           groupNameFor(p),
           p.target_net_g != null ? Number(p.target_net_g).toFixed(0) + ' g' : '—',
           p.is_active ? 'Active' : 'Inactive',
@@ -2886,8 +2905,6 @@
       };
     });
 
-    var customers = state.products.map(function (p) { return embedded(p, 'customers'); })
-      .filter(function (c, i, arr) { return c && arr.findIndex(function (x) { return x && x.name === c.name; }) === i; });
     var groupOptions = state.productGroups.map(function (g) {
       return { value: g.id, text: g.name };
     });
@@ -2899,18 +2916,32 @@
     var assetOptions = state.labelAssets.map(function (a) { return { value: a.id, text: a.name }; });
     var activeAsset = state.labelAssets.find(function (a) { return a.id === field('erp-logo-select'); }) || state.labelAssets[0];
 
+    var customerRows = state.customers.map(function (c) {
+      var select = el('select', { id: 'customer-logo-' + c.id });
+      fillSelect(select, assetOptions, c.logo_asset_id || '', 'No logo');
+      select.addEventListener('change', function () {
+        restWrite('customers?id=eq.' + encodeURIComponent(c.id), 'PATCH',
+          { logo_asset_id: select.value || null }, 'Customer logo saved.');
+      });
+      return { cells: [
+        el('strong', { text: c.name }), c.code || '—', select
+      ] };
+    });
+    var customerForm = el('div', { class: 'erp-form' },
+      el('div', { class: 'field' }, el('label', { text: 'Name', for: 'erp-customer-name' }),
+        el('input', { id: 'erp-customer-name', maxlength: 80, placeholder: 'e.g. Chicory Hill Farm' })),
+      el('div', { class: 'field' }, el('label', { text: 'Producer code', for: 'erp-customer-code' }),
+        el('input', { id: 'erp-customer-code', maxlength: 8, placeholder: 'e.g. 103' })),
+      el('div', { class: 'field' }, el('button', {
+        type: 'button', class: 'btn btn-primary', text: 'Add customer', onclick: saveCustomer
+      }))
+    );
+
     var productForm = el('div', { class: 'erp-form' },
       el('div', { class: 'field' }, el('label', { text: 'SKU', for: 'erp-sku' }),
         el('input', { id: 'erp-sku', value: selected ? selected.sku : '', maxlength: 64 })),
       el('div', { class: 'field' }, el('label', { text: 'Product name', for: 'erp-name' }),
         el('input', { id: 'erp-name', value: selected ? selected.name : '', maxlength: 120 })),
-      el('div', { class: 'field' }, el('label', { text: 'Customer', for: 'erp-customer' }),
-        (function () {
-          var select = el('select', { id: 'erp-customer' });
-          fillSelect(select, customers.map(function (c) { return { value: c.name, text: c.name }; }),
-            selected ? (embedded(selected, 'customers') || {}).name : '', 'No customer');
-          return select;
-        })()),
       el('div', { class: 'field' }, el('label', { text: 'Group', for: 'erp-group' }),
         (function () {
           var select = el('select', { id: 'erp-group' });
@@ -3005,8 +3036,10 @@
 
     els.labelsBody.replaceChildren(
       card('Products (SKUs)', '(click Edit to load a product)',
-        makeTable(['SKU', 'Name', 'Customer', 'Group', 'Target', 'Status', 'Label', ''], listRows, 'compact')),
+        makeTable(['SKU', 'Name', 'Group', 'Target', 'Status', 'Label', ''], listRows, 'compact')),
       groupsCard,
+      card('Customers', 'producer codes and logos',
+        makeTable(['Customer', 'Code', 'Logo'], customerRows, 'compact'), customerForm),
       card('Edit product', selected ? selected.sku : 'New', productForm,
         el('p', { class: 'fine-print' },
           (selected && selected.is_internal
@@ -3025,13 +3058,6 @@
     );
   }
 
-  function customerIdForName(name) {
-    var product = state.products.find(function (p) {
-      return ((embedded(p, 'customers') || {}).name || '') === name;
-    });
-    return product && product.customer_id ? product.customer_id : null;
-  }
-
   function saveProduct() {
     var sku = field('erp-sku').trim();
     var name = field('erp-name').trim();
@@ -3042,7 +3068,6 @@
     var body = {
       sku: sku,
       name: name,
-      customer_id: customerIdForName(field('erp-customer')),
       group_id: field('erp-group') || null,
       species: field('erp-species') || null,
       description: field('erp-description').trim(),
