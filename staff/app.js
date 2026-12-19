@@ -1839,22 +1839,15 @@
     var plotW = width - left - right;
     var plotH = height - top - bottom;
 
-    var selected = els.tempDevice ? els.tempDevice.value : '';
-    var lows = [], highs = [];
+    // Fixed plant scale: 30–80 °F in 5-degree steps. Extend in 5-degree steps
+    // only if a reading falls outside it, so excursions are not clipped away.
+    var min = 30, max = 80;
     rows.forEach(function (r) {
-      if (selected && r.device_eui !== selected) return;
-      var limits = tempLimits(tempDeviceFor(r.device_eui), r.channel);
-      if (limits.min != null) lows.push(cToF(limits.min));
-      if (limits.max != null) highs.push(cToF(limits.max));
+      var v = cToF(Number(r.temperature_c));
+      if (!isFinite(v)) return;
+      min = Math.min(min, Math.floor(v / 5) * 5);
+      max = Math.max(max, Math.ceil(v / 5) * 5);
     });
-    var bounds = rows.map(function (r) { return cToF(Number(r.temperature_c)); });
-    var low = lows.length ? Math.min.apply(null, lows) : Infinity;
-    var high = highs.length ? Math.max.apply(null, highs) : -Infinity;
-    var min = Math.min.apply(null, bounds.concat(isFinite(low) ? [low] : []));
-    var max = Math.max.apply(null, bounds.concat(isFinite(high) ? [high] : []));
-    var pad = Math.max((max - min) * 0.12, 0.5);
-    min -= pad; max += pad;
-    if (max === min) { max += 1; min -= 1; }
 
     var t0 = Date.parse(rows[0].time);
     var t1 = Date.parse(rows[rows.length - 1].time);
@@ -1887,33 +1880,39 @@
       }
     });
 
-    // Horizontal grid + labels.
-    for (var i = 0; i <= 4; i++) {
-      var value = min + (max - min) * (4 - i) / 4;
-      var y = top + plotH * i / 4;
+    // Horizontal grid + labels every 5 °F from 30 to 80.
+    for (var value = min; value <= max; value += 5) {
+      var y = yOf(value);
       svg.append(svgEl('line', {
         x1: left, y1: y, x2: left + plotW, y2: y,
         stroke: '#d7e0d9', 'stroke-width': '1'
       }));
       svg.append(svgEl('text', {
         x: left - 8, y: y + 4, 'text-anchor': 'end', class: 'temp-axis-label',
-        text: value.toFixed(1)
+        text: String(value)
       }));
     }
     svg.append(svgEl('text', {
       x: left - 8, y: top - 3, 'text-anchor': 'end', class: 'temp-axis-label', text: '°F'
     }));
 
-    // Time axis: start, middle and end.
-    [0, 0.5, 1].forEach(function (fraction) {
-      var at = t0 + (t1 - t0) * fraction;
-      var label = formatTempTime(new Date(at).toISOString(), t1 - t0 > 36 * 3600 * 1000);
-      svg.append(svgEl('text', {
-        x: left + plotW * fraction, y: height - 12,
-        'text-anchor': fraction === 0 ? 'start' : (fraction === 1 ? 'end' : 'middle'),
-        class: 'temp-axis-label', text: label
+    // Time axis: every half hour, aligned to :00 and :30. Gridlines are drawn
+    // at each boundary; labels are thinned only if they would overlap.
+    var halfHour = 30 * 60 * 1000;
+    var lastLabelX = -Infinity;
+    for (var at = Math.ceil(t0 / halfHour) * halfHour; at <= t1; at += halfHour) {
+      var x = xOf(new Date(at).toISOString());
+      svg.append(svgEl('line', {
+        x1: x, y1: top, x2: x, y2: top + plotH,
+        stroke: '#eef1ee', 'stroke-width': '1'
       }));
-    });
+      if (x - lastLabelX < 52) continue;
+      lastLabelX = x;
+      svg.append(svgEl('text', {
+        x: x, y: height - 12, 'text-anchor': 'middle',
+        class: 'temp-axis-label', text: formatTempTime(new Date(at).toISOString(), false)
+      }));
+    }
 
     // Break lines at gaps in the data so outages are visible, never smoothed over.
     var times = rows.map(function (r) { return Date.parse(r.time); }).sort(function (a, b) { return a - b; });
