@@ -67,6 +67,7 @@ Both apps are served from the same GitHub Pages site:
 - [x] Staff Labels tab (SKUs, versioned ZPL templates, PNG → logo conversion)
 - [x] Product groups in the Labels tab (VistaTrac-style SKU classification)
 - [x] Retail + case labels (shared case template, auto at case pack, manual partial)
+- [x] Internal labels for non-customer SKUs (shared internal template, product flag)
 - [x] Staff Production & Trace tab (units, cases, weight, dates, lot codes, CSV)
 - [x] Hardware-free station selftest (mock Supabase + mock printer) passing
 - [x] Seed data for starting SKUs, logo and label template prepared

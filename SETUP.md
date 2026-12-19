@@ -202,7 +202,8 @@ actually sends.
 1. Apply `supabase/migrations/20261222000000_create_erp_core.sql`, then
    `supabase/migrations/20261223000000_add_erp_ui_fields.sql`, then
    `supabase/migrations/20261224000000_create_product_groups.sql`, then
-   `supabase/migrations/20261225000000_add_case_labels.sql` in the SQL editor
+   `supabase/migrations/20261225000000_add_case_labels.sql`, then
+   `supabase/migrations/20261226000000_add_internal_labels.sql` in the SQL editor
    (all idempotent). They add the product, label, lot, run, station, weigh
    event, ledger and audit tables, the `record_weigh_event` RPC, the
    `units_per_case` field used by the traceability report, the seeded product
@@ -238,6 +239,8 @@ actually sends.
    prints per unit; the shared approved `case` template prints once per case.
    Case labels print automatically at `units_per_case`, or early via
    `POST /api/print-case` for a partial case, and are logged in `case_labels`.
+   Tick **Internal label** on a product to make it use the shared internal
+   template instead of a customer-facing retail label.
    Use **Production & Trace** to
    filter by date/SKU/lot and review units, cases, total net weight and lot
    codes, then export CSV if needed.

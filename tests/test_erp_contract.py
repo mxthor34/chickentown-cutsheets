@@ -87,6 +87,22 @@ class ERPContractTests(unittest.TestCase):
         ):
             self.assertIn(token, sql)
 
+    def test_internal_label_migration_and_wiring(self):
+        sql = read("supabase/migrations/20261226000000_add_internal_labels.sql")
+        for token in (
+            "add column if not exists is_internal", "check (kind in ('retail', 'case', 'internal'))",
+            "'Internal label'", "not for customers",
+        ):
+            self.assertIn(token, sql)
+        app = read("staff/app.js")
+        for token in ("erp-internal", "is_internal: document.getElementById('erp-internal').checked",
+                      "'Internal (not customer-facing)'", "'Internal' : 'Customer'"):
+            self.assertIn(token, app)
+        agent = read("station/agent.py")
+        self.assertIn("is_internal", agent)
+        selftest = read("station/selftest.py")
+        self.assertIn("INTERNAL - NOT FOR CUSTOMER", selftest)
+
     def test_case_labels_wired_across_station_and_labels_tab(self):
         agent = read("station/agent.py")
         for token in (
@@ -99,15 +115,15 @@ class ERPContractTests(unittest.TestCase):
         for token in ("pending_case_labels", "case_state", "get_case_state", "set_case_state"):
             self.assertIn(token, offline)
         app = read("staff/app.js")
-        for token in ("erp-template-kind", "t.kind === 'case'",
+        for token in ("erp-template-kind", "(t.kind || 'retail')",
                       "kind: field('erp-template-kind') || 'retail'"):
             self.assertIn(token, app)
 
     def test_assets_bumped(self):
         html = read("staff/index.html")
-        self.assertIn("app.js?v=62", html)
+        self.assertIn("app.js?v=63", html)
         self.assertIn("styles.css?v=46", html)
-        self.assertIn("v62", read("staff/sw.js"))
+        self.assertIn("v63", read("staff/sw.js"))
 
     def test_product_groups_migration(self):
         sql = read("supabase/migrations/20261224000000_create_product_groups.sql")
@@ -130,7 +146,7 @@ class ERPContractTests(unittest.TestCase):
             "group_id,customers(name),product_groups(name)",
             "buildGroupsCard", "groupNameFor", "saveGroup", "deleteGroup",
             "id: 'erp-group'", "group_id: field('erp-group') || null",
-            "makeTable(['SKU', 'Name', 'Customer', 'Group', 'Target', 'Status', '']",
+            "makeTable(['SKU', 'Name', 'Customer', 'Group', 'Target', 'Status', 'Label', '']",
         ):
             self.assertIn(token, app)
 

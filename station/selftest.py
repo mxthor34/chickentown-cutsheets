@@ -47,9 +47,23 @@ CASE_TEMPLATE_ZPL = """^XA
 ^FO40,650^A0N,25,25^FH^FDEST. {{ESTABLISHMENT_NO}}^FS
 ^XZ
 """
+INTERNAL_TEMPLATE_ID = "88888888-8888-4888-8888-888888888888"
+INTERNAL_TEMPLATE_ZPL = """^XA
+^MMT
+{{LOGO}}
+^FO40,120^A0N,45,45^FH^FDINTERNAL - NOT FOR CUSTOMER^FS
+^FO40,190^A0N,45,45^FH^FD{{PRODUCT_NAME}}^FS
+^FO40,265^A0N,60,60^FH^FDNET WT {{NET_WEIGHT_DISPLAY}}^FS
+^FO40,490^BY3^BCN,110,Y,N,N^FH^FD{{PRINTED_BARCODE}}^FS
+^XZ
+"""
 CASE_TEMPLATES = [{
     "id": CASE_TEMPLATE_ID, "name": "Case label", "zpl": CASE_TEMPLATE_ZPL,
     "version": 1, "is_approved": True, "kind": "case",
+}, {
+    "id": INTERNAL_TEMPLATE_ID, "name": "Internal label",
+    "zpl": INTERNAL_TEMPLATE_ZPL, "version": 1, "is_approved": True,
+    "kind": "internal",
 }]
 
 TEMPLATE_ZPL = """^XA
@@ -70,7 +84,17 @@ PRODUCTS = [{
     "units_per_case": 1, "label_template_id": TEMPLATE_ID, "is_active": True,
     "customers": {"name": "Maranatha Farms"},
     "label_templates": {"id": TEMPLATE_ID, "name": "Retail weight label",
-                        "zpl": TEMPLATE_ZPL, "version": 1, "is_approved": True},
+                        "zpl": TEMPLATE_ZPL, "version": 1, "is_approved": True,
+                        "kind": "retail"},
+}, {
+    "id": "99999999-9999-4999-8999-999999999999",
+    "sku": "DEBONED-DRUMSTICK", "name": "DEBONED DRUMSTICK", "species": "broiler",
+    "target_net_g": 1200.00, "tolerance_g": 100.00, "default_tare_g": 0.00,
+    "units_per_case": 30, "label_template_id": INTERNAL_TEMPLATE_ID,
+    "is_internal": True, "is_active": True, "customers": None,
+    "label_templates": {"id": INTERNAL_TEMPLATE_ID, "name": "Internal label",
+                        "zpl": INTERNAL_TEMPLATE_ZPL, "version": 1,
+                        "is_approved": True, "kind": "internal"},
 }]
 ASSETS = [{"id": "66666666-6666-4666-8666-666666666666", "name": "DEFAULT",
            "kind": "zpl_graphic", "zpl_snippet": "^GFA,1,1,1,00^FS"}]
@@ -307,6 +331,23 @@ def main():
         assert case["product_id"] == PRODUCTS[0]["id"], case
         print("PASS  case label printed at case pack and logged with unit count/total")
 
+        def print_internal():
+            try:
+                status, result = http_post(print_url, {
+                    "sku": "DEBONED-DRUMSTICK", "lot_code": "62401", "run_code": "R1"})
+                STATE["last_internal"] = (status, result)
+                return status == 200 and result.get("logged")
+            except (URLError, OSError):
+                return False
+
+        wait_for(print_internal, 12, "internal label was not logged")
+        status, internal_result = STATE["last_internal"]
+        assert status == 200 and internal_result.get("logged"), internal_result
+        internal_zpl = STATE["zpl_streams"][2].decode("utf-8", "replace")
+        assert "INTERNAL - NOT FOR CUSTOMER" in internal_zpl, internal_zpl[:200]
+        assert "Maranatha Farms" not in internal_zpl, internal_zpl[:200]
+        print("PASS  internal SKU used the internal label without customer details")
+
         # --- manual partial case -----------------------------------------
         status, case_result = http_post(
             "http://127.0.0.1:%d/api/print-case" % agent_port,
@@ -334,7 +375,7 @@ def main():
 
         # --- recovery ----------------------------------------------------
         server = start_server()
-        wait_for(lambda: len(STATE["events"]) >= 2, 20,
+        wait_for(lambda: len(STATE["events"]) >= 3, 20,
                  "queued event did not sync after reconnect")
         wait_for(lambda: pending_count(config["offline_db"]) == 0, 5,
                  "queue did not drain")

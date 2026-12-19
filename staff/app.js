@@ -2876,6 +2876,7 @@
           groupNameFor(p),
           p.target_net_g != null ? Number(p.target_net_g).toFixed(0) + ' g' : '—',
           p.is_active ? 'Active' : 'Inactive',
+          p.is_internal ? 'Internal' : 'Customer',
           el('button', {
             type: 'button', class: 'btn btn-small' + (p.id === selected.id ? ' btn-primary' : ''),
             text: p.id === selected.id ? 'Editing' : 'Edit',
@@ -2892,7 +2893,7 @@
     });
     var templateOptions = state.labelTemplates.map(function (t) {
       return { value: t.id, text: t.name + ' v' + t.version +
-        ' [' + (t.kind === 'case' ? 'case' : 'retail') + ']' +
+        ' [' + (t.kind || 'retail') + ']' +
         (t.is_approved ? ' (approved)' : '') };
     });
     var assetOptions = state.labelAssets.map(function (a) { return { value: a.id, text: a.name }; });
@@ -2943,7 +2944,10 @@
         el('input', { id: 'erp-ingredients', value: selected ? selected.ingredients : '', maxlength: 300 })),
       el('label', { class: 'checkline', for: 'erp-active' },
         el('input', { id: 'erp-active', type: 'checkbox', checked: !selected || !!selected.is_active }),
-        ' Active (station can weigh this SKU)')
+        ' Active (station can weigh this SKU)'),
+      el('label', { class: 'checkline', for: 'erp-internal' },
+        el('input', { id: 'erp-internal', type: 'checkbox', checked: !!(selected && selected.is_internal) }),
+        ' Internal label (not customer-facing)')
     );
 
     var templateForm = el('div', { class: 'erp-form' },
@@ -2958,7 +2962,8 @@
           var select = el('select', { id: 'erp-template-kind' });
           fillSelect(select, [
             { value: 'retail', text: 'Retail (one per unit)' },
-            { value: 'case', text: 'Case (one per finished case)' }
+            { value: 'case', text: 'Case (one per finished case)' },
+            { value: 'internal', text: 'Internal (not customer-facing)' }
           ], activeTemplate ? activeTemplate.kind : 'retail', 'Retail');
           return select;
         })()),
@@ -3000,11 +3005,14 @@
 
     els.labelsBody.replaceChildren(
       card('Products (SKUs)', '(click Edit to load a product)',
-        makeTable(['SKU', 'Name', 'Customer', 'Group', 'Target', 'Status', ''], listRows, 'compact')),
+        makeTable(['SKU', 'Name', 'Customer', 'Group', 'Target', 'Status', 'Label', ''], listRows, 'compact')),
       groupsCard,
       card('Edit product', selected ? selected.sku : 'New', productForm,
         el('p', { class: 'fine-print' },
-          'Retail label: one per weighed unit. Case label: printed automatically every ' +
+          (selected && selected.is_internal
+            ? 'Internal SKU: uses the shared internal label, not a customer-facing label. '
+            : 'Retail label: one per weighed unit. ') +
+          'Case label: printed automatically every ' +
           (selected ? String(selected.units_per_case || 1) : 'case-pack') +
           ' units using the shared approved case template.'),
         el('div', { class: 'button-row' },
@@ -3044,7 +3052,8 @@
       default_tare_g: num(field('erp-tare')),
       units_per_case: Math.max(1, Math.round(num(field('erp-case')) || 1)),
       label_template_id: field('erp-template-select') || null,
-      is_active: document.getElementById('erp-active').checked
+      is_active: document.getElementById('erp-active').checked,
+      is_internal: document.getElementById('erp-internal').checked
     };
     if (state.selectedProductId) {
       restWrite('products?id=eq.' + encodeURIComponent(state.selectedProductId), 'PATCH', body,

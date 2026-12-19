@@ -404,6 +404,12 @@ their own rows; only CPS staff may read them; nobody may update or delete them
 (the append-only trigger). Added by
 `supabase/migrations/20261225000000_add_case_labels.sql`.
 
+Products with `is_internal = true` use the shared approved `internal` template
+instead of a customer-facing retail label. It omits customer name and logo and
+is marked "INTERNAL - NOT FOR CUSTOMER". The flag is managed in the Labels tab
+and does not change weigh-event or case-label logging. Added by
+`supabase/migrations/20261226000000_add_internal_labels.sql`.
+
 ### Staff dashboard tabs
 
 Two staff tabs consume this data (manager login required for all writes):
@@ -412,7 +418,8 @@ Two staff tabs consume this data (manager login required for all writes):
   species, target/tolerance/tare, units per case, ingredients, assigned
   template, active flag). SKUs are classified into **product groups** (see
   below); the tab also adds, renames and deletes groups. ZPL templates are
-  versioned and typed (`retail` per unit, `case` per finished case): saving
+  versioned and typed (`retail` per unit, `case` per finished case, `internal`
+  for non-customer SKUs): saving
   creates a new unapproved version and approval marks exactly one version
   approved per template name. Logos are
   stored as `^GF` snippets; the tab converts a PNG to a monochrome `^GF` graphic

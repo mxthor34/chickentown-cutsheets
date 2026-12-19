@@ -32,8 +32,8 @@ UTC = timezone.utc
 
 PRODUCT_QUERY = (
     "select=id,sku,name,customer_id,species,target_net_g,tolerance_g,"
-    "default_tare_g,units_per_case,label_template_id,"
-    "label_templates(id,name,zpl,version,is_approved),customers(name)"
+    "default_tare_g,units_per_case,label_template_id,is_internal,"
+    "label_templates(id,name,zpl,version,is_approved,kind),customers(name)"
     "&is_active=eq.true"
 )
 ASSET_QUERY = "select=name,kind,zpl_snippet"
@@ -146,6 +146,8 @@ class StationApp:
                 "tolerance_g": float(row["tolerance_g"]),
                 "tare_g": float(row["default_tare_g"] or 0),
                 "units_per_case": max(1, int(row.get("units_per_case") or 1)),
+                "is_internal": bool(row.get("is_internal")),
+                "template_kind": template.get("kind", "retail"),
                 "template_zpl": template.get("zpl", ""),
                 "template_version": int(template.get("version") or 0),
                 "approved": bool(template.get("is_approved")),
