@@ -32,11 +32,15 @@ UTC = timezone.utc
 
 PRODUCT_QUERY = (
     "select=id,sku,name,customer_id,species,target_net_g,tolerance_g,"
-    "default_tare_g,label_template_id,"
+    "default_tare_g,units_per_case,label_template_id,"
     "label_templates(id,name,zpl,version,is_approved),customers(name)"
     "&is_active=eq.true"
 )
 ASSET_QUERY = "select=name,kind,zpl_snippet"
+CASE_TEMPLATE_QUERY = (
+    "select=id,name,zpl,version,is_approved,kind"
+    "&kind=eq.case&is_approved=eq.true&order=version.desc&limit=1"
+)
 STATION_QUERY = "select=id,code,label,active,ntep_cert_no,last_verified_on"
 
 
@@ -52,6 +56,8 @@ class StationApp:
         self.token = None
         self.products = {}
         self.assets = {}
+        self.case_template = {}
+        self.station_id = ''
         self.lock = threading.Lock()
         self.stop = threading.Event()
         self.tracker = StableWeightTracker(
@@ -67,6 +73,7 @@ class StationApp:
             "last_sample": "",
             "online": False,
             "pending": self.queue.pending_count(),
+            "pending_cases": self.queue.pending_case_count(),
             "last_error": "",
             "products": [],
         }
@@ -81,12 +88,13 @@ class StationApp:
         self.state["last_error"] = ""
 
     def refresh_master(self):
-        """Pull SKUs, approved label templates and logos; fall back to cache."""
+        """Pull SKUs, approved retail/case templates and logos; fall back to cache."""
         if not self.token:
             cached = self.queue.get_cache("master")
             if cached:
                 self._install_master(
-                    cached["products"], cached["assets"], cached.get("stations", [])
+                    cached["products"], cached["assets"], cached.get("stations", []),
+                    cached.get("case_templates", [])
                 )
                 self.state["online"] = False
                 self.state["last_error"] = "Offline; using cached product data"
@@ -96,9 +104,13 @@ class StationApp:
             products = self.client.get("products", PRODUCT_QUERY, self.token)
             assets = self.client.get("label_assets", ASSET_QUERY, self.token)
             stations = self.client.get("stations", STATION_QUERY, self.token)
-            self._install_master(products, assets, stations)
+            case_templates = self.client.get(
+                "label_templates", CASE_TEMPLATE_QUERY, self.token
+            )
+            self._install_master(products, assets, stations, case_templates)
             self.queue.set_cache("master", {
-                "products": products, "assets": assets, "stations": stations
+                "products": products, "assets": assets, "stations": stations,
+                "case_templates": case_templates
             })
             self.state["online"] = True
             self.state["last_error"] = ""
@@ -107,13 +119,16 @@ class StationApp:
             if not cached:
                 raise
             self._install_master(
-                cached["products"], cached["assets"], cached.get("stations", [])
+                cached["products"], cached["assets"], cached.get("stations", []),
+                cached.get("case_templates", [])
             )
             self.state["online"] = False
             self.state["last_error"] = "Offline; using cached product data: " + str(exc)
 
-    def _install_master(self, products, assets, stations):
+    def _install_master(self, products, assets, stations, case_templates=None):
         self.assets = {a["name"]: a.get("zpl_snippet", "") for a in assets}
+        case_rows = case_templates or []
+        self.case_template = case_rows[0] if case_rows else {}
         parsed = {}
         for row in products or []:
             template = row.get("label_templates") or {}
@@ -123,12 +138,14 @@ class StationApp:
             if isinstance(customer, list):
                 customer = customer[0] if customer else {}
             parsed[row["sku"]] = {
+                "id": row.get("id", ""),
                 "sku": row["sku"],
                 "name": row["name"],
                 "customer_name": customer.get("name", ""),
                 "target_net_g": float(row["target_net_g"]),
                 "tolerance_g": float(row["tolerance_g"]),
                 "tare_g": float(row["default_tare_g"] or 0),
+                "units_per_case": max(1, int(row.get("units_per_case") or 1)),
                 "template_zpl": template.get("zpl", ""),
                 "template_version": int(template.get("version") or 0),
                 "approved": bool(template.get("is_approved")),
@@ -139,11 +156,10 @@ class StationApp:
              "target_net_g": p["target_net_g"], "tolerance_g": p["tolerance_g"]}
             for p in parsed.values()
         ]
-        station_ok = any(
-            s.get("code") == self.cfg["station_code"] and s.get("active")
-            for s in stations or []
-        )
-        self.state["station_registered"] = bool(stations) and station_ok
+        own = [s for s in stations or []
+               if s.get("code") == self.cfg["station_code"] and s.get("active")]
+        self.station_id = own[0].get("id", "") if own else ""
+        self.state["station_registered"] = bool(own)
 
     # -- scale ----------------------------------------------------------
     def open_scale(self):
@@ -279,16 +295,119 @@ class StationApp:
             self.tracker.reset()
             with self.lock:
                 self.state["settled_g"] = None
-            return {"ok": True, "printed": True, "logged": True,
-                    "barcode": barcode, "net_g": net_g, "response": response}
+            result = {"ok": True, "printed": True, "logged": True,
+                      "barcode": barcode, "net_g": net_g, "response": response}
+            if not (response or {}).get("duplicate"):
+                self._update_case(sku, lot_code, run_code, net_g, operator_initials, result)
+            return result
         except (ApiError, OSError) as exc:
             self.queue.put_event(event["event_id"], event)
             self.state["pending"] = self.queue.pending_count()
             self.tracker.reset()
             with self.lock:
                 self.state["settled_g"] = None
-            return {"ok": True, "printed": True, "logged": False, "queued": True,
-                    "barcode": barcode, "net_g": net_g, "hint": "Will sync when online"}
+            result = {"ok": True, "printed": True, "logged": False, "queued": True,
+                      "barcode": barcode, "net_g": net_g, "hint": "Will sync when online"}
+            self._update_case(sku, lot_code, run_code, net_g, operator_initials, result)
+            return result
+
+    # -- case labels ----------------------------------------------------
+    @staticmethod
+    def _case_key(sku, lot_code, run_code):
+        return "|".join((sku or "", lot_code or "", run_code or ""))
+
+    def _update_case(self, sku, lot_code, run_code, net_g, operator_initials, result):
+        product = self.products.get(sku)
+        if not product:
+            return
+        key = self._case_key(sku, lot_code, run_code)
+        state = self.queue.get_case_state(key)
+        state["unit_count"] += 1
+        state["total_net_g"] = round(state["total_net_g"] + net_g, 2)
+        if state["unit_count"] >= product["units_per_case"]:
+            printed = self._print_case(product, state, lot_code, run_code, operator_initials)
+            result["case_label"] = printed
+            if printed.get("ok"):
+                self.queue.clear_case_state(key)
+            else:
+                self.queue.set_case_state(key, state["unit_count"], state["total_net_g"])
+        else:
+            self.queue.set_case_state(key, state["unit_count"], state["total_net_g"])
+            result["case_progress"] = {
+                "unit_count": state["unit_count"],
+                "units_per_case": product["units_per_case"],
+            }
+
+    def _print_case(self, product, state, lot_code, run_code, operator_initials):
+        template = self.case_template
+        if not template or not template.get("zpl"):
+            return {"ok": False, "error": "No approved case label template"}
+        if not template.get("is_approved"):
+            return {"ok": False, "error": "The case label template is not approved"}
+        barcode = self.build_barcode("CASE-" + (lot_code or run_code or product["sku"]), run_code)
+        fields = {
+            "LOGO": self.assets.get("DEFAULT", ""),
+            "PRODUCT_NAME": product["name"],
+            "CUSTOMER_NAME": product["customer_name"],
+            "UNIT_COUNT": str(state["unit_count"]),
+            "TOTAL_NET_WEIGHT_DISPLAY": self.display_weight(state["total_net_g"]),
+            "LOT_CODE": lot_code,
+            "RUN_CODE": run_code,
+            "PRODUCTION_DATE": datetime.now(UTC).strftime("%Y-%m-%d"),
+            "PRINTED_BARCODE": barcode,
+            "ESTABLISHMENT_NO": self.cfg["establishment_no"],
+        }
+        try:
+            zpl = render_zpl(template["zpl"], fields)
+        except (KeyError, ValueError) as exc:
+            return {"ok": False, "error": "Case label template error: " + str(exc)}
+        try:
+            printer.print_zpl(
+                self.cfg["printer"]["host"], self.cfg["printer"]["port"], zpl
+            )
+        except Exception as exc:
+            return {"ok": False, "error": "Case label print failed: " + str(exc)}
+
+        payload = {
+            "id": str(uuid.uuid4()),
+            "station_id": self.station_id,
+            "product_id": product["id"],
+            "lot_code": lot_code or "",
+            "run_code": run_code or "",
+            "operator_initials": operator_initials or self.cfg["operator_initials"],
+            "unit_count": int(state["unit_count"]),
+            "total_net_g": float(state["total_net_g"]),
+            "label_template_id": template.get("id"),
+            "label_template_version": int(template.get("version") or 0),
+            "printed_barcode": barcode,
+            "print_status": "printed",
+            "printed_at": utc_now(),
+        }
+        logged = True
+        try:
+            self.client.insert("case_labels", payload, self.token)
+        except (ApiError, OSError):
+            self.queue.put_case_label(payload["id"], payload)
+            logged = False
+            with self.lock:
+                self.state["pending_cases"] = self.queue.pending_case_count()
+        return {"ok": True, "printed": True, "logged": logged,
+                "barcode": barcode, "unit_count": payload["unit_count"],
+                "total_net_g": payload["total_net_g"]}
+
+    def print_case(self, sku, lot_code="", run_code="", operator_initials=""):
+        """Print the current case early (partial case), then reset its counter."""
+        product = self.products.get(sku)
+        if not product:
+            return {"ok": False, "error": "Unknown product SKU: " + str(sku)}
+        key = self._case_key(sku, lot_code, run_code)
+        state = self.queue.get_case_state(key)
+        if state["unit_count"] < 1:
+            return {"ok": False, "error": "No units in this case yet"}
+        result = self._print_case(product, state, lot_code, run_code, operator_initials)
+        if result.get("ok"):
+            self.queue.clear_case_state(key)
+        return result
 
     # -- offline sync ---------------------------------------------------
     def flush_queue(self):
@@ -305,6 +424,17 @@ class StationApp:
             except OSError:
                 break
         self.state["pending"] = self.queue.pending_count()
+        for entry in self.queue.case_labels(limit=50):
+            try:
+                self.client.insert("case_labels", entry["payload"], self.token)
+                self.queue.ack_case_label(entry["id"])
+            except ApiError as exc:
+                if exc.status in (401, 403):
+                    break
+                self.queue.fail_case_label(entry["id"])
+            except OSError:
+                break
+        self.state["pending_cases"] = self.queue.pending_case_count()
 
     def sync_loop(self):
         while not self.stop.is_set():
@@ -348,13 +478,14 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"products": APP.state["products"]})
         elif path in ("/", "/index.html"):
             self._send(200, {"ui": "weigh-station", "endpoints": [
-                "GET /api/status", "GET /api/products", "POST /api/print"]})
+                "GET /api/status", "GET /api/products", "POST /api/print",
+                "POST /api/print-case"]})
         else:
             self._send(404, {"error": "Not found"})
 
     def do_POST(self):
         path = self.path.split("?", 1)[0]
-        if path != "/api/print":
+        if path not in ("/api/print", "/api/print-case"):
             self._send(404, {"error": "Not found"})
             return
         try:
@@ -363,12 +494,13 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, TypeError):
             self._send(400, {"error": "Invalid JSON body"})
             return
-        result = APP.do_print(
+        args = dict(
             sku=str(body.get("sku", "")),
             run_code=str(body.get("run_code", "")),
             lot_code=str(body.get("lot_code", "")),
             operator_initials=str(body.get("operator_initials", "")),
         )
+        result = APP.print_case(**args) if path == "/api/print-case" else APP.do_print(**args)
         self._send(200 if result.get("ok") else 422, result)
 
 

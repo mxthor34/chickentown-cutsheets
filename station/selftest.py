@@ -33,7 +33,24 @@ USER_ID = "11111111-1111-4111-8111-111111111111"
 STATION_ID = "22222222-2222-4222-8222-222222222222"
 TEMPLATE_ID = "33333333-3333-4333-8333-333333333333"
 
-STATE = {"events": [], "zpl_streams": []}
+STATE = {"events": [], "zpl_streams": [], "case_labels": []}
+
+CASE_TEMPLATE_ID = "77777777-7777-4777-8777-777777777777"
+CASE_TEMPLATE_ZPL = """^XA
+^MMT
+{{LOGO}}
+^FO40,120^A0N,40,40^FH^FDCASE LABEL^FS
+^FO40,180^A0N,45,45^FH^FD{{PRODUCT_NAME}}^FS
+^FO40,300^A0N,35,35^FH^FD{{UNIT_COUNT}} UNITS PER CASE^FS
+^FO40,355^A0N,55,55^FH^FDTOTAL {{TOTAL_NET_WEIGHT_DISPLAY}}^FS
+^FO40,435^A0N,28,28^FH^FDLOT {{LOT_CODE}}^FS
+^FO40,650^A0N,25,25^FH^FDEST. {{ESTABLISHMENT_NO}}^FS
+^XZ
+"""
+CASE_TEMPLATES = [{
+    "id": CASE_TEMPLATE_ID, "name": "Case label", "zpl": CASE_TEMPLATE_ZPL,
+    "version": 1, "is_approved": True, "kind": "case",
+}]
 
 TEMPLATE_ZPL = """^XA
 ^MMT
@@ -82,6 +99,8 @@ class MockHandler(BaseHTTPRequestHandler):
             self._send(200, PRODUCTS)
         elif path == "/rest/v1/label_assets":
             self._send(200, ASSETS)
+        elif path == "/rest/v1/label_templates":
+            self._send(200, CASE_TEMPLATES)
         elif path == "/rest/v1/stations":
             self._send(200, STATIONS)
         else:
@@ -103,6 +122,14 @@ class MockHandler(BaseHTTPRequestHandler):
             self._send(200, {"ok": True, "result": {
                 "id": payload.get("event_id"), "net_g": payload.get("net_g"),
                 "duplicate": False}})
+        elif path == "/rest/v1/case_labels":
+            try:
+                payload = json.loads(raw)
+            except ValueError:
+                self._send(400, {"error": "bad json"})
+                return
+            STATE["case_labels"].append(payload)
+            self._send(201, [payload])
         else:
             self._send(404, {"error": "not found"})
 
@@ -269,6 +296,24 @@ def main():
         assert event["print_status"] == "printed"
         print("PASS  weigh event logged with correct weight, SKU, version and status")
 
+        wait_for(lambda: len(STATE["zpl_streams"]) >= 2, 5, "no case label reached printer")
+        case_zpl = STATE["zpl_streams"][1].decode("utf-8", "replace")
+        assert "CASE LABEL" in case_zpl, case_zpl[:200]
+        assert "1 UNITS PER CASE" in case_zpl, case_zpl[:200]
+        assert "2.72 LB" in case_zpl, case_zpl[:200]
+        wait_for(lambda: len(STATE["case_labels"]) >= 1, 5, "case label not logged")
+        case = STATE["case_labels"][0]
+        assert case["unit_count"] == 1, case
+        assert case["product_id"] == PRODUCTS[0]["id"], case
+        print("PASS  case label printed at case pack and logged with unit count/total")
+
+        # --- manual partial case -----------------------------------------
+        status, case_result = http_post(
+            "http://127.0.0.1:%d/api/print-case" % agent_port,
+            {"sku": "WHOLE-BROILER", "lot_code": "62401", "run_code": "R1"})
+        assert status == 422 and "No units" in case_result.get("error", ""), case_result
+        print("PASS  manual case print rejected when no units are in the case")
+
         # --- offline path ------------------------------------------------
         api_url = "http://127.0.0.1:%d/rest/v1/products" % api_port
         server.shutdown()
@@ -293,7 +338,9 @@ def main():
                  "queued event did not sync after reconnect")
         wait_for(lambda: pending_count(config["offline_db"]) == 0, 5,
                  "queue did not drain")
-        print("PASS  queued event synced after the server returned")
+        wait_for(lambda: len(STATE["case_labels"]) >= 2, 20,
+                 "queued case label did not sync after reconnect")
+        print("PASS  queued event and case label synced after the server returned")
         print("ALL SELFTEST CHECKS PASSED")
     finally:
         proc.terminate()

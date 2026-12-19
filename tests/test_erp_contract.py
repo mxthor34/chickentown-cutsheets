@@ -76,11 +76,38 @@ class ERPContractTests(unittest.TestCase):
         self.assertIn("units_per_case", sql)
         self.assertIn("check (units_per_case > 0)", sql)
 
+    def test_case_label_migration(self):
+        sql = read("supabase/migrations/20261225000000_add_case_labels.sql")
+        for token in (
+            "add column if not exists kind", "check (kind in ('retail', 'case'))",
+            "'Case label'", "create table if not exists public.case_labels",
+            "unit_count             integer not null check (unit_count > 0)",
+            "before update or delete on public.case_labels",
+            "erp read case labels", "erp write case labels",
+        ):
+            self.assertIn(token, sql)
+
+    def test_case_labels_wired_across_station_and_labels_tab(self):
+        agent = read("station/agent.py")
+        for token in (
+            "CASE_TEMPLATE_QUERY", "def _update_case", "def _print_case",
+            "def print_case", "/api/print-case", "case_labels",
+            "UNIT_COUNT", "TOTAL_NET_WEIGHT_DISPLAY", "pending_case_count",
+        ):
+            self.assertIn(token, agent)
+        offline = read("station/offline.py")
+        for token in ("pending_case_labels", "case_state", "get_case_state", "set_case_state"):
+            self.assertIn(token, offline)
+        app = read("staff/app.js")
+        for token in ("erp-template-kind", "t.kind === 'case'",
+                      "kind: field('erp-template-kind') || 'retail'"):
+            self.assertIn(token, app)
+
     def test_assets_bumped(self):
         html = read("staff/index.html")
-        self.assertIn("app.js?v=61", html)
+        self.assertIn("app.js?v=62", html)
         self.assertIn("styles.css?v=46", html)
-        self.assertIn("v61", read("staff/sw.js"))
+        self.assertIn("v62", read("staff/sw.js"))
 
     def test_product_groups_migration(self):
         sql = read("supabase/migrations/20261224000000_create_product_groups.sql")

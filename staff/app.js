@@ -2891,7 +2891,9 @@
       return { value: g.id, text: g.name };
     });
     var templateOptions = state.labelTemplates.map(function (t) {
-      return { value: t.id, text: t.name + ' v' + t.version + (t.is_approved ? ' (approved)' : '') };
+      return { value: t.id, text: t.name + ' v' + t.version +
+        ' [' + (t.kind === 'case' ? 'case' : 'retail') + ']' +
+        (t.is_approved ? ' (approved)' : '') };
     });
     var assetOptions = state.labelAssets.map(function (a) { return { value: a.id, text: a.name }; });
     var activeAsset = state.labelAssets.find(function (a) { return a.id === field('erp-logo-select'); }) || state.labelAssets[0];
@@ -2951,6 +2953,15 @@
           fillSelect(select, templateOptions, activeTemplate ? activeTemplate.id : '', 'New template');
           return select;
         })()),
+      el('div', { class: 'field' }, el('label', { text: 'Type', for: 'erp-template-kind' }),
+        (function () {
+          var select = el('select', { id: 'erp-template-kind' });
+          fillSelect(select, [
+            { value: 'retail', text: 'Retail (one per unit)' },
+            { value: 'case', text: 'Case (one per finished case)' }
+          ], activeTemplate ? activeTemplate.kind : 'retail', 'Retail');
+          return select;
+        })()),
       el('div', { class: 'field' }, el('label', { text: 'Template name', for: 'erp-template-name' }),
         el('input', { id: 'erp-template-name', value: activeTemplate ? activeTemplate.name : '', maxlength: 64,
           placeholder: 'e.g. 1 lb retail label' })),
@@ -2992,6 +3003,10 @@
         makeTable(['SKU', 'Name', 'Customer', 'Group', 'Target', 'Status', ''], listRows, 'compact')),
       groupsCard,
       card('Edit product', selected ? selected.sku : 'New', productForm,
+        el('p', { class: 'fine-print' },
+          'Retail label: one per weighed unit. Case label: printed automatically every ' +
+          (selected ? String(selected.units_per_case || 1) : 'case-pack') +
+          ' units using the shared approved case template.'),
         el('div', { class: 'button-row' },
           el('button', { type: 'button', class: 'btn btn-primary', text: 'Save product', onclick: saveProduct }),
           el('button', { type: 'button', class: 'btn btn-secondary', text: 'New product', onclick: function () {
@@ -3049,7 +3064,8 @@
       if (t.name === name) version = Math.max(version, num(t.version) + 1);
     });
     restWrite('label_templates', 'POST', {
-      name: name, zpl: zpl, version: version, is_approved: false
+      name: name, zpl: zpl, version: version, is_approved: false,
+      kind: field('erp-template-kind') || 'retail'
     }, 'Version ' + version + ' saved (unapproved).', function (row) {
       state.selectedTemplateId = row.id;
     });

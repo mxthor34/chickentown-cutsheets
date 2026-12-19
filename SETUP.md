@@ -201,11 +201,13 @@ actually sends.
 
 1. Apply `supabase/migrations/20261222000000_create_erp_core.sql`, then
    `supabase/migrations/20261223000000_add_erp_ui_fields.sql`, then
-   `supabase/migrations/20261224000000_create_product_groups.sql` in the SQL
-   editor (all idempotent). They add the product, label, lot, run, station,
-   weigh event, ledger and audit tables, the `record_weigh_event` RPC, the
-   `units_per_case` field used by the traceability report, and the seeded
-   product groups used to classify SKUs in the Labels tab.
+   `supabase/migrations/20261224000000_create_product_groups.sql`, then
+   `supabase/migrations/20261225000000_add_case_labels.sql` in the SQL editor
+   (all idempotent). They add the product, label, lot, run, station, weigh
+   event, ledger and audit tables, the `record_weigh_event` RPC, the
+   `units_per_case` field used by the traceability report, the seeded product
+   groups used to classify SKUs in the Labels tab, and the typed label
+   templates plus append-only `case_labels` log.
 2. In Supabase Auth, create one dedicated user per physical station. In the
    `stations` table insert a row with a matching `code` and set `auth_user_id`
    to that user's UUID; record the scale model, NTEP certificate number and
@@ -232,7 +234,11 @@ actually sends.
    the Labels tab and confirm all target weights and tolerances with plant staff.
 8. In the staff dashboard, use **Labels** to add or rename product groups,
    assign each SKU a group, edit SKUs, convert/paste a logo, save a new template
-   version and approve it. Use **Production & Trace** to
+   version and approve it. Templates are typed: the SKU's retail template
+   prints per unit; the shared approved `case` template prints once per case.
+   Case labels print automatically at `units_per_case`, or early via
+   `POST /api/print-case` for a partial case, and are logged in `case_labels`.
+   Use **Production & Trace** to
    filter by date/SKU/lot and review units, cases, total net weight and lot
    codes, then export CSV if needed.
 9. Before hardware arrives, run `python3 station/selftest.py` from `station/`

@@ -371,19 +371,38 @@ survives.
 ZPL template placeholders (all dynamic text is `^FH`-escaped): `{{LOGO}}`,
 `{{PRODUCT_NAME}}`, `{{CUSTOMER_NAME}}`, `{{NET_WEIGHT_DISPLAY}}`, `{{LOT_CODE}}`,
 `{{RUN_CODE}}`, `{{PRODUCTION_DATE}}`, `{{PRINTED_BARCODE}}`,
-`{{ESTABLISHMENT_NO}}`.
+`{{ESTABLISHMENT_NO}}`. Case templates additionally use `{{UNIT_COUNT}}` and
+`{{TOTAL_NET_WEIGHT_DISPLAY}}`.
 
 Local agent API (same machine as the scale/printer):
 
 - `GET /api/status` — current settled weight, stable flag, online state,
-  pending event count
+  pending event and pending case-label counts
 - `GET /api/products` — cached SKUs with target weight and tolerance
 - `POST /api/print` — a JSON body with `sku`, optional `lot_code`, `run_code`
-  and `operator_initials`
+  and `operator_initials`; prints the retail label, logs the weigh event, and
+  prints the case label when `units_per_case` units are reached
+- `POST /api/print-case` — same body; prints the current case label early for a
+  partial case and resets that case's counter. Rejected with 422 when no units
+  have been weighed for that SKU/lot/run.
 
-Offline events are queued in SQLite by the agent and retried every 10 seconds;
-printing never blocks on the network. See `station/README.md` for hardware and
-deployment steps.
+Offline events and case labels are queued in SQLite by the agent and retried
+every 10 seconds; printing never blocks on the network. See `station/README.md`
+for hardware and deployment steps.
+
+### Case labels
+
+Every unit prints a **retail** label from the SKU's approved
+`label_template_id`. Every finished case prints one **case** label from a
+single shared, approved template (`label_templates.kind = 'case'`, newest
+approved version). The station counts units and sums net weight per
+`sku | lot_code | run_code` in a local SQLite table; at `units_per_case` it
+prints and resets, and `POST /api/print-case` allows an early partial-case
+print. Case label records go to the append-only `case_labels` table with unit
+count, total net weight, lot/run, barcode and timestamp. Stations may insert
+their own rows; only CPS staff may read them; nobody may update or delete them
+(the append-only trigger). Added by
+`supabase/migrations/20261225000000_add_case_labels.sql`.
 
 ### Staff dashboard tabs
 
@@ -393,8 +412,9 @@ Two staff tabs consume this data (manager login required for all writes):
   species, target/tolerance/tare, units per case, ingredients, assigned
   template, active flag). SKUs are classified into **product groups** (see
   below); the tab also adds, renames and deletes groups. ZPL templates are
-  versioned: saving creates a new unapproved version
-  and approval marks exactly one version approved per template name. Logos are
+  versioned and typed (`retail` per unit, `case` per finished case): saving
+  creates a new unapproved version and approval marks exactly one version
+  approved per template name. Logos are
   stored as `^GF` snippets; the tab converts a PNG to a monochrome `^GF` graphic
   in the browser. Stations re-pull master data about every 10 seconds, so edits
   reach them without a restart.

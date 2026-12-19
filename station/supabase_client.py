@@ -60,5 +60,10 @@ class SupabaseClient:
     def rpc(self, name, params, token):
         return self._request("POST", "/rest/v1/rpc/" + name, params, token=token)
 
+    def insert(self, table, body, token, prefer="return=representation"):
+        return self._request(
+            "POST", "/rest/v1/" + table, body, token=token, prefer=prefer
+        )
+
     def weigh_event(self, payload, token):
         return self._request("POST", "/functions/v1/weigh-event", payload, token=token)

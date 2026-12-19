@@ -45,6 +45,9 @@ Both apps are served from the same GitHub Pages site:
 - Every submission and decision is logged server-side in `cutsheet_audit`.
 - Clients cannot read any cut sheets (RLS insert-only). Staff read access and
   approve/reject rights require a Supabase Auth manager account.
+- The weigh station prints one retail label per unit and one case label per
+  finished case (auto at `units_per_case`, or manual for a partial case). Case
+  labels are logged append-only in `case_labels`.
 
 ## Status
 
@@ -63,6 +66,7 @@ Both apps are served from the same GitHub Pages site:
 - [x] ERP core migration, weigh-event function and station agent drafted
 - [x] Staff Labels tab (SKUs, versioned ZPL templates, PNG → logo conversion)
 - [x] Product groups in the Labels tab (VistaTrac-style SKU classification)
+- [x] Retail + case labels (shared case template, auto at case pack, manual partial)
 - [x] Staff Production & Trace tab (units, cases, weight, dates, lot codes, CSV)
 - [x] Hardware-free station selftest (mock Supabase + mock printer) passing
 - [x] Seed data for starting SKUs, logo and label template prepared
