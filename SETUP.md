@@ -176,9 +176,16 @@ fPort 2; fPort 3 datalog records put Ch1 at +4 and Ch2 at +2; `-327.6` means
 
 | Command | Bytes | Purpose |
 | --- | --- | --- |
-| `AT+TDC` | `01 00 01 2c` | 300 s (5 minute) transmit interval |
+| `AT+TDC` | `01 00 01 2c` | 300 s (5 minute) transmit interval — busy season |
+| `AT+TDC` | `01 00 07 08` | 1800 s (30 minute) interval — off-season battery saving |
 | `AT+ENPTCHNUM=2` | `a1 02` | enable both PT100 channels |
 | `AT+EXT=1` | `a2 01` | temperature mode (ignored by the LTC2‑LB decoder) |
+
+The off-season runs from the end of December through March. Queue the 30‑minute
+command at the start of that window and restore the 5‑minute command when
+processing resumes; a quick button press delivers the queued downlink on the
+next uplink. Reducing transmissions from every 5 minutes to every 30 minutes
+cuts radio use by six times and substantially extends battery life.
 
 Bluetooth/AT configuration was unreliable in the field; prefer LoRaWAN
 downlinks, and note that the decoder must handle whatever mode the device
