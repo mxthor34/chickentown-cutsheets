@@ -39,29 +39,10 @@ insert into public.label_assets (name, kind, zpl_snippet)
 values ('DEFAULT', 'zpl_graphic', '^GFA,1,1,1,00^FS')
 on conflict (name) do nothing;
 
-insert into public.products (
-  sku, customer_id, name, species, target_net_g, tolerance_g,
-  default_tare_g, units_per_case, label_template_id, is_active
-)
-select v.sku, c.id, v.name, v.species, v.target_net_g, v.tolerance_g,
-       v.tare_g, v.units_per_case, t.id, true
-from (values
-  ('WHOLE-BROILER',   'Maranatha Farms', 'Whole broiler',        'broiler', 3200.00, 100.00, 0.00, 1),
-  ('HALF-BROILER',    'Maranatha Farms', 'Half broiler',         'broiler', 1600.00,  75.00, 0.00, 2),
-  ('SPATCH-BROILER',  'Pamplin Poultry', 'Spatch-cocked broiler','broiler', 2800.00, 100.00, 0.00, 1),
-  ('QUARTER-BROILER', 'Pamplin Poultry', 'Leg quarter pack',     'broiler', 1000.00,  50.00, 0.00, 4),
-  ('FULL-BROILER',    'Maranatha Farms', 'Full cut broiler',     'broiler', 3200.00, 100.00, 0.00, 1),
-  ('GROUND-1LB',      'Maranatha Farms', 'Ground chicken 1 lb',  'broiler',  454.00,  25.00, 0.00, 10),
-  ('SAUSAGE-1LB',     'Pamplin Poultry', 'Breakfast sausage 1 lb','broiler', 454.00,  25.00, 0.00, 10),
-  ('LIVERS-1LB',      'Maranatha Farms', 'Chicken livers 1 lb',  'broiler',  454.00,  25.00, 0.00, 10),
-  ('FEET-1LB',        'Pamplin Poultry', 'Chicken feet 1 lb',    'broiler',  454.00,  25.00, 0.00, 10),
-  ('WHOLE-TURKEY',    'Maranatha Farms', 'Whole turkey',         'turkey',  6000.00, 200.00, 0.00, 1),
-  ('TURKEY-BREAST',   'Pamplin Poultry', 'Turkey breast pack',   'turkey',  1000.00,  50.00, 0.00, 4)
-) as v(sku, customer_name, name, species, target_net_g, tolerance_g, tare_g, units_per_case)
-join public.customers c on c.name = v.customer_name
-cross join public.label_templates t
-where t.name = 'Retail weight label' and t.version = 1
-on conflict (sku) do nothing;
+-- Products are no longer seeded here. The legacy SKU list in this file was
+-- removed because those products were never assigned to a product group. All
+-- current SKUs are managed through group assignments in the Labels tab; see
+-- CONTRACT.md for the field contract and target-weight/tolerance guidance.
 
 -- Create a Supabase Auth user for each physical station (Authentication ->
 -- Users -> Add user), then set its UUID here. Until auth_user_id is set, the

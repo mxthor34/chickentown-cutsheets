@@ -230,9 +230,11 @@ actually sends.
    to validate rendering and the offline path before connecting hardware.
 6. Confirm end to end: place a known test weight, check the printed label's net
    weight, then verify the row in `weigh_events` and `stock_ledger`.
-7. Optionally load starting SKUs, a logo and a starter label template from
-   `supabase/seed/erp_seed.sql` (idempotent). Replace the placeholder logo in
-   the Labels tab and confirm all target weights and tolerances with plant staff.
+7. Optionally load customers, a logo and the starter label templates from
+   `supabase/seed/erp_seed.sql` (idempotent). It no longer seeds products: all
+   SKUs must be assigned to a product group in the Labels tab. Replace the
+   placeholder logo and confirm all target weights and tolerances with plant
+   staff (see CONTRACT.md for the expected weight-variation ranges).
 8. In the staff dashboard, use **Labels** to add or rename product groups,
    assign each SKU a group, edit SKUs, convert/paste a logo, save a new template
    version and approve it. Templates are typed: the SKU's retail template

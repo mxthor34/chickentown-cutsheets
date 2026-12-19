@@ -161,7 +161,7 @@ class ERPContractTests(unittest.TestCase):
 
     def test_seed_and_selftest_present(self):
         seed = read("supabase/seed/erp_seed.sql")
-        self.assertIn("insert into public.products", seed)
+        self.assertIn("Products are no longer seeded here", seed)
         self.assertIn("insert into public.stations", seed)
         selftest = read("station/selftest.py")
         self.assertIn("MockPrinter", selftest)

@@ -410,6 +410,24 @@ is marked "INTERNAL - NOT FOR CUSTOMER". The flag is managed in the Labels tab
 and does not change weigh-event or case-label logging. Added by
 `supabase/migrations/20261226000000_add_internal_labels.sql`.
 
+### Target weights and normal variation
+
+Tolerances are symmetric around `target_net_g`, and the schema requires
+`tolerance_g <= target_net_g`. Current values:
+
+- **1 lb products** (454 g target): actual weights typically **0.7–1.8 lb**.
+  Tolerance is 362.87 g (0.8 lb), which accepts up to 1.8 lb; the lower bound is
+  correspondingly wider than 0.7 lb.
+- **`92` WHOLE BIRD**: target **4.0 lb** (1814.37 g), typically **2.5–6 lb**.
+  Tolerance 907.18 g (2 lb), accepting up to 6 lb.
+- **`308` WHOLE TURKEY**: target **12 lb** (5443.11 g), typically **10–25 lb**.
+  Tolerance is capped at the target (5443.11 g = 12 lb), so the station accepts
+  up to about **24 lb**. Weights above 24 lb require relaxing the
+  `tolerance_g <= target_net_g` constraint.
+
+The station re-pulls product master data every ~10 seconds, so target/tolerance
+edits in the Labels tab reach it without a restart.
+
 ### Staff dashboard tabs
 
 Two staff tabs consume this data (manager login required for all writes):
